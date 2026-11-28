@@ -330,7 +330,7 @@ tr:last-child td{border-bottom:0}
 .wskip{justify-self:center}
 .challenge{background:var(--accent-soft);border:1px solid var(--accent);border-radius:10px;padding:10px 12px;font-size:.9rem}
 @media (max-width:560px){.wgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.stage{position:relative;width:100%;max-width:920px;margin:0 auto;display:grid}
+.stage{position:relative;width:100%;max-width:920px;margin:0 auto;display:grid;overflow-x:clip}
 .lineup{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;max-width:920px;margin:0 auto;width:100%}
 .lu{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:999px;font-weight:400;flex:0 0 auto}
 .lu-t{display:grid;text-align:left;line-height:1.15}
@@ -585,6 +585,10 @@ details summary{cursor:pointer;font-weight:600}
   @keyframes rise{from{transform:translateY(4px)}to{transform:none}}
 }
 
+/* ---- Tap-to-define ---- */
+.dsec dl div[title]{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.dsec dl .def-pop{display:block;font-size:.82rem;line-height:1.45;color:var(--ink);background:var(--accent-soft);border-left:3px solid var(--accent);border-radius:0 5px 5px 0;padding:6px 10px;margin:2px 0 4px}
+.dsec dl div.def-open dt{color:var(--accent)}
 /* ---- Walkthrough ---- */
 .tut{display:grid;gap:14px}
 .tut-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -1683,7 +1687,7 @@ function renderDeals(){
   }
   const c=byId(G.deals[G.pitch]);
   return `${lineup()}${toast}<div class="stage">${ghost}<div class="${fx?'enter':''}">${pitchCard(c,G.pitch,n,false)}</div></div>
-    <p class="legend-line"><span class="tag">deck</span> unverified pitch number · <i>ask</i> only known after a diligence call · dotted labels have definitions on hover</p>`;
+    <p class="legend-line"><span class="tag">deck</span> unverified pitch number · <i>ask</i> only known after a diligence call · tap or hover a dotted label for its definition</p>`;
 }
 function advancePitch(){
   const n=G.deals.length;
@@ -2382,6 +2386,14 @@ document.addEventListener('click',e=>{
   const fn=ACT[el.dataset.act]; if(!fn) return;
   if(el.dataset.act==='overlay'&&e.target!==el) return;
   fn(el.dataset,el,e); render(); checkBadges();
+});
+// Tap-to-define: dotted labels on a pitch card open their definition inline (hover still shows it on desktop).
+document.addEventListener('click',e=>{
+  const row=e.target.closest('.dsec dl div[title]'); if(!row||e.target.closest('button')) return;
+  const next=row.nextElementSibling;
+  if(next&&next.classList.contains('def-pop')){ next.remove(); row.classList.remove('def-open'); return; }
+  const d=document.createElement('div'); d.className='def-pop'; d.setAttribute('role','note'); d.textContent=row.getAttribute('title');
+  row.after(d); row.classList.add('def-open');
 });
 document.addEventListener('input',e=>{
   if(e.target.id==='fundName') START.fund=e.target.value;
