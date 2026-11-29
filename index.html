@@ -595,6 +595,18 @@ details summary{cursor:pointer;font-weight:600}
 .qg-h{font-size:.8rem;font-weight:600;color:var(--muted)}
 .q .qh{margin-left:8px;font-size:.72rem;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:3px;padding:0 4px}
 .updnote{font-size:.86rem;background:var(--accent-soft);border-left:3px solid var(--accent);border-radius:0 5px 5px 0;padding:6px 10px}
+/* ---- Year-end review ---- */
+.sub-h{font-size:.8rem;font-weight:600;color:var(--muted);margin-top:4px}
+.rvt td{vertical-align:top;white-space:normal}
+.rvt td:first-child b{display:block;margin-bottom:3px}
+.rv-know{font-size:.86rem;max-width:42ch}
+.rv-btns{display:flex;flex-wrap:wrap;gap:6px}
+.cls-sum{font-size:.82rem;font-weight:600;color:var(--ink);margin-top:2px}
+@media (max-width:700px){
+  .rvt thead{display:none}
+  .rvt tr{display:grid;gap:6px;padding:12px;border-top:1px solid var(--line)}
+  .rvt td{border:0;padding:0}
+}
 /* ---- Classroom ---- */
 .joinbox{border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:var(--paper)}
 .joinbox summary{cursor:pointer;font-weight:600;font-size:.9rem}
@@ -1067,13 +1079,14 @@ let G = null;
 
 function newGame(o){
   const D = DIFFS[o.diff], MODE = MODES[o.mode]||MODES.class;
+  if(o.teach===false) o.teachMode='off';
   INVEST_QS = MODE.invest; DEALS_PER_Q = MODE.deals;
   const gpPct = GP_OPTS.includes(+o.gp) ? +o.gp : 0.01, gpCommit = FUND*gpPct, investable = FUND-FEES+gpCommit;
   G = {
     seed:String(o.seed), diff:o.diff, D, thesis:o.thesis, fundName:o.fund||'Fund I',
     gpPct, gpCommit, gpKept:GP_WEALTH-gpCommit, investable, gpShare:gpCommit/investable,
     lp:{called:0, fees:0, dist:0}, gp:{called:0, dist:0, carry:0}, lpFlows:[], hist:[],
-    mode:MODES[o.mode]?o.mode:'class', teach:o.teach!==false, lessonsSeen:[], lessonQ:[],
+    mode:MODES[o.mode]?o.mode:'class', get teach(){ return this.teachMode!=='off'; }, set teach(v){ this.teachMode=v?(this.teachMode==='off'?'play':this.teachMode):'off'; }, teachMode:['play','debrief','off'].includes(o.teachMode)?o.teachMode:(o.teach===false?'off':'play'), review:o.review==='quick'?'quick':'cards', lessonsSeen:[], lessonQ:[],
     classCode:o.classCode||null, student:o.student||'', stats:{prorata:[0,0],bridge:[0,0],offer:[0,0],updates:0},
     team:TEAMS[o.team]?o.team:'duo', teamHours:(TEAMS[o.team]||TEAMS.duo).hours, callsMade:0, diligenceHours:0,
     q:0, cash:investable, hours:(TEAMS[o.team]||TEAMS.duo).hours,
@@ -1131,7 +1144,10 @@ function settle(){
 
 function byId(id){return G.companies.find(c=>c.id===id)}
 // Teaching moments: the first time a concept shows up in a student's own game, queue a short card.
-function teach(key,d={}){ if(!G||!G.teach||G.lessonsSeen.includes(key)) return; G.lessonsSeen.push(key); G.lessonQ.push({key,q:G.q,d}); }
+// 'play' shows the card when it happens; 'debrief' records it silently for the end of the game.
+function teach(key,d={}){ if(!G||G.teachMode==='off'||G.lessonsSeen.includes(key)) return; G.lessonsSeen.push(key);
+  if(typeof LESSONS!=='undefined'&&LESSONS[key]){ const C=LESSONS[key](d); G.lessonLog=G.lessonLog||{}; G.lessonLog[key]={t:C.t,b:C.b,qq:C.q,q:G.q,f:C.f}; }
+  if(G.teachMode==='play') G.lessonQ.push({key,q:G.q,d}); }
 function addLog(text,t='info'){G.log.push({q:G.q,text,t})}
 function rec(c,t,text){ if(!c||c.owned){ G.recap.push({t,text}); G.log.push({q:G.q,text,t}); } }
 function qLabel(q){return `Y${Math.floor(q/4)+1} Q${q%4+1}`}
@@ -1657,7 +1673,7 @@ function pct(x,d=1){return (x*100).toFixed(d)+'%'}
 // ---------------------------------------------------------------------------
 const app=document.getElementById('app');
 const randomSeed=()=>String(Math.floor(10000+Math.random()*89999));
-let START={fund:'Fund I',diff:'normal',team:'duo',mode:'class',teach:true,tutorial:true,thesis:'Generalist',gp:0.01,seed:randomSeed()};
+let START={fund:'Fund I',diff:'normal',team:'duo',mode:'class',teach:true,teachMode:'play',review:'cards',tutorial:true,thesis:'Generalist',gp:0.01,seed:randomSeed()};
 const esc=s=>String(s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 
 function momentumLabel(c){
@@ -1691,6 +1707,9 @@ function renderJoin(){ return `
         <button class="primary" data-act="joinClass">Join</button></div>
         ${START.joinMsg?`<p class="flag warn" role="status">${esc(START.joinMsg)}</p>`:''}</details>
 `; }
+const TEACH_OPTS=[['play','During play'],['debrief','After the game'],['off','Off']];
+const REVIEW_OPTS=[['cards','One at a time'],['quick','Quick review']];
+const TEACH_LABEL={play:'teaching moments during play',debrief:'teaching moments after the game',off:'no teaching moments'};
 function seg(name,opts,cur,act){
   return `<div class="seg" role="radiogroup" aria-label="${name}">${opts.map(([k,l])=>`<button class="${cur===k?'on':''}" role="radio" aria-checked="${cur===k}" data-act="${act}" data-k="${k}">${l}</button>`).join('')}</div>`;
 }
@@ -1717,7 +1736,8 @@ ${START.cls?renderClassSetup():renderJoin()+`
       <div class="step"><span class="sn">1</span><div class="sb"><h3>Session</h3>
         ${seg('Session length',Object.entries(MODES).map(([k,m])=>[k,m.label]),START.mode,'pickMode')}
         <p class="hint">${M.blurb}</p>
-        <label class="teachopt" for="teachChk"><input type="checkbox" id="teachChk" data-act="toggleTeach" ${START.teach?'checked':''}> Teaching moments with discussion questions</label>
+        <p class="sub-h">Teaching moments</p>${seg('Teaching moments',TEACH_OPTS,START.teachMode,'pickTeach')}
+        ${MODES[START.mode].yearly?`<p class="sub-h">Year-end decisions</p>${seg('Year-end decisions',REVIEW_OPTS,START.review,'pickReview')}`:''}
         <label class="teachopt" for="tutChk"><input type="checkbox" id="tutChk" data-act="toggleTut" ${START.tutorial?'checked':''}> Start with a short walkthrough of how to play</label></div></div>
       <div class="step"><span class="sn">2</span><div class="sb"><h3>Market and team</h3>
         ${seg('Market conditions',Object.entries(DIFFS).map(([k,d])=>[k,d.label]),START.diff,'pickDiff')}
@@ -1983,6 +2003,27 @@ function advancePitch(){
 }
 function startQuarterUI(){ if(!G||G.over) return; G.stage='intro'; G.pitch=0; G.fx={t:'intro'}; G.tab=G.q<INVEST_QS?'deals':'port'; }
 
+const bridgeOdds=c=>Math.round(sig(CAL.brA+CAL.brM*c.m-CAL.brN*c.bridges)*20)*5;
+// Quick review: the year's board decisions in one compact table, one tap each.
+function reviewTable(){
+  const n=G.pending.length;
+  const row=p=>{ const c=byId(p.cid), upd=c.updQ===G.q, [ml,mc]=momentumLabel(c);
+    const updBtn=upd?'':`<button class="small" data-act="update" data-id="${c.id}" ${G.hours<UPDATE_HOURS?'disabled':''}>Update · ${UPDATE_HOURS}h</button>`;
+    const fund=upd?` Fundamentals: <b>${fundamentals(c).toLowerCase()}</b>.`:'';
+    let kind,know,btns;
+    if(p.type==='prorata'){ const full=Math.min(p.amount,G.cash);
+      kind=`Follow-on · ${STAGES[c.stage]}`; know=`${p.step>=1?p.step.toFixed(1)+'x step-up':'<b>Down round</b>'} at ${fmt$(c.post)}. Keeping ${pct(p.ownPre)} costs ${fmt$(p.amount)}.${fund}`;
+      btns=`<button class="primary small" data-act="decide" data-p="${p.pid}" data-c="full" ${full<=0?'disabled':''}>Full · ${fmt$(full)}</button><button class="small" data-act="decide" data-p="${p.pid}" data-c="half" ${G.cash<=0?'disabled':''}>Half</button><button class="ghost small" data-act="decide" data-p="${p.pid}" data-c="pass">Pass</button>`; }
+    else if(p.type==='bridge'){ kind='Bridge request';
+      know=`Your share ${fmt$(p.amount)}; you have ${fmt$(c.invested)} in.${upd?` Recovery odds about <b>${bridgeOdds(c)}%</b>.`:' Recovery odds unknown without an update.'}${fund}`;
+      btns=`<button class="primary small" data-act="decide" data-p="${p.pid}" data-c="accept" ${G.cash<=0?'disabled':''}>Fund · ${fmt$(Math.min(p.amount,G.cash))}</button><button class="ghost small danger" data-act="decide" data-p="${p.pid}" data-c="decline">Decline</button>`; }
+    else { kind='Acquisition offer';
+      know=`${fmt$(p.val)} offer returns ${fmt$(p.x*c.invested)} (${fmtX(p.x)}). The founder ${p.founderSells?'wants to sell':'would rather keep building'}.${fund}`;
+      btns=`<button class="primary small" data-act="decide" data-p="${p.pid}" data-c="accept">Sell</button><button class="small" data-act="decide" data-p="${p.pid}" data-c="decline">Hold out</button>`; }
+    return `<tr><td><b>${esc(c.name)}</b><span class="chip ${mc}">${ml}</span></td><td>${kind}</td><td class="rv-know">${know}</td><td><div class="rv-btns">${btns}${updBtn}</div></td></tr>`; };
+  return `<section class="decisions review"><div class="section-h"><div><h2>Year-end board review</h2><p>${n} decision${n>1?'s':''} from the year. Anything you leave open when the next year starts passes on pro-rata, declines the bridge or accepts the offer. ${G.hours} team hours left for update calls.</p></div></div>
+    <div class="tablewrap"><table class="rvt"><thead><tr><th>Company</th><th>Decision</th><th>What you know</th><th>Your call</th></tr></thead><tbody>${G.pending.map(row).join('')}</tbody></table></div></section>`;
+}
 function decisionCard(p){
   const c=byId(p.cid); const [ml]=momentumLabel(c);
   const upd=c.updQ===G.q;
@@ -2055,7 +2096,7 @@ function renderPortfolio(){
   const live=own.filter(c=>c.status==='alive'||c.status==='bridge').sort((a,b)=>(b.crisis?1:0)-(a.crisis?1:0)||navOf(b)-navOf(a));
   const done=own.filter(c=>c.status==='exited'||c.status==='dead');
   if(!own.length) return `<div class="card empty"><h3>No investments yet</h3><p>Pick a deal from the deal flow tab. Your portfolio, follow-on offers and founder support live here.</p></div>`;
-  return `${portGrid(own)}${G.pending.length?`<section class="decisions"><div class="section-h"><h2>Decisions this quarter</h2><p>${yearlyHarvest()?'These came up during the year. ':''}If you don't decide before ${yearlyHarvest()?'the next year':'the end of the quarter'}, you pass on pro-rata, decline bridges and accept acquisition offers.</p></div>${G.pending.map(decisionCard).join('')}</section>`:''}
+  return `${portGrid(own)}${G.pending.length&&yearlyHarvest()&&G.review==='quick'?reviewTable():''}${G.pending.length&&!(yearlyHarvest()&&G.review==='quick')?`<section class="decisions"><div class="section-h"><h2>Decisions this quarter</h2><p>${yearlyHarvest()?'These came up during the year. ':''}If you don't decide before ${yearlyHarvest()?'the next year':'the end of the quarter'}, you pass on pro-rata, decline bridges and accept acquisition offers.</p></div>${G.pending.map(decisionCard).join('')}</section>`:''}
     <div class="section-h"><div><h2>Active portfolio</h2><p>${G.hours} of ${G.teamHours} team hours left this quarter, shared with diligence. Support in your thesis sector counts 30% more. Fundraising prep only matters if the company raises soon.</p></div></div>
     <div class="port">${live.length?live.map(portCard).join(''):'<div class="card empty">No active companies.</div>'}</div>
     ${done.length?`<div class="section-h"><h2>Exits and write-offs</h2></div>
@@ -2261,7 +2302,7 @@ function tutSteps(){
      demo:`<ul class="tut-list"><li><b>Follow-on</b><span>Keep your ownership as the company grows</span></li><li><b>Bridge</b><span>Buy a struggling company time, with real risk</span></li><li><b>Acquisition offer</b><span>Sell now, or hold out for more</span></li><li><b>Team hours</b><span>Diligence, update calls, recruiting, customer intros, board sessions</span></li></ul>`},
     {t:'How you are scored', b:`Most startups fail, so a few winners have to pay for everything else. Your LPs also pay a 2% yearly fee and give you 20% of the profits (carry), so what they receive is less than what your companies earn. Your score is net TVPI: what LPs get back per dollar they put in. At the end, the game compares your fund with real venture funds.`,
      demo:`<div class="tut-demo"><div class="wflow"><div class="wstat"><b>2.4x</b><small>gross multiple</small></div><span>→</span><div class="wstat"><b>−fees</b><small>2% a year</small></div><span>→</span><div class="wstat"><b>−carry</b><small>20% of profit</small></div><span>→</span><div class="wstat"><b>1.8x</b><small>net TVPI to LPs</small></div></div></div>`},
-    {t:'Reading the screen', b:`The bar at the top tracks your fund. Tabs below it hold your portfolio, your relationships with other funds, what your LPs see, the market, and your Notebook of lessons and definitions. ${G&&G.teach?'The first time a concept comes up, a short card explains it with your own numbers. ':''}Press End quarter when you are done with a quarter.`,
+    {t:'Reading the screen', b:`The bar at the top tracks your fund. Tabs below it hold your portfolio, your relationships with other funds, what your LPs see, the market, and your Notebook of lessons and definitions. ${G&&G.teachMode==='play'?'The first time a concept comes up, a short card explains it with your own numbers. ':G&&G.teachMode==='debrief'?'Teaching moments are saved for after the game. ':''}Press End quarter when you are done with a quarter.`,
      demo:`<table class="glance tut-hud"><tbody><tr><th scope="row">Dry powder</th><td>Money you have left to invest</td></tr><tr><th scope="row">Team hours</th><td>Time left this quarter for diligence, update calls and founder support</td></tr><tr><th scope="row">Market</th><td>Boom, normal, correction or recession, plus the interest rate</td></tr><tr><th scope="row">Net TVPI</th><td>Your score so far, after fees and carry</td></tr><tr><th scope="row">Founder rep</th><td>How founders talk about you</td></tr></tbody></table>`},
   ];
 }
@@ -2295,6 +2336,8 @@ function renderNetwork(){
 }
 function lessonList(withNum){
   const seen=LESSON_ORDER.filter(k=>G.lessonsSeen.includes(k));
+  if(G.teachMode==='debrief'&&!G.over) return `<p class="muted">Teaching moments are being saved for after the game: ${seen.length} so far. They appear here and in the year-10 report once the fund ends.</p>`;
+  if(G.teachMode==='off') return '<p class="muted">Teaching moments are turned off for this game.</p>';
   if(!seen.length) return '<p class="muted">No teaching moments yet. They appear the first time a concept comes up in your fund.</p>';
   return `<ol class="lessons">${seen.map(k=>{const L=G.lessonLog&&G.lessonLog[k]; return `<li><b>${L?esc(L.t):k}</b>${L?` <span class="muted">· ${qLabel(L.q)}</span><p>${esc(L.b)}</p>${L.f?`<p class="fnote"><b>Field note:</b> ${esc(L.f)}</p>`:''}<p class="lq"><b>Discuss:</b> ${esc(L.qq)}</p>`:''}</li>`;}).join('')}</ol>`;
 }
@@ -2446,7 +2489,7 @@ function renderSubmit(){
     <textarea id="codeBox" readonly rows="3" spellcheck="false">${esc(resultCode())}</textarea>
     <div><button class="primary" data-act="copyResult">${G.copied==='res'?'Copied ✓':'Copy result code'}</button></div></section>`;
 }
-function challengeCode(){ return classCodeFor({seed:G.seed,mode:G.mode,diff:G.diff,thesis:G.thesis,gp:G.gpPct,teach:G.teach}); }
+function challengeCode(){ return classCodeFor({seed:G.seed,mode:G.mode,diff:G.diff,thesis:G.thesis,gp:G.gpPct,teachMode:G.teachMode,review:G.review,team:G.team}); }
 function shareLink(){
   return '#ch-'+challengeCode()+'-'+Math.max(1,Math.round(G.result.tvpi*100));
 }
@@ -2673,6 +2716,8 @@ const ACT={
   pickMode:d=>{START.mode=d.k},
   pickTeam:d=>{START.team=d.k},
   toggleTeach:()=>{START.teach=!START.teach},
+  pickTeach:d=>{START.teachMode=d.k; START.teach=d.k!=='off';},
+  pickReview:d=>{START.review=d.k},
   startPitches:()=>{ const f=byId(G.deals[0]); if(f&&f.terms) teach('ownership',{name:f.name,cap:f.terms.tr[0].cap}); G.stage='pitch'; G.pitch=Math.max(0,G.deals.findIndex(id=>undecided(byId(id)))); G.fx={t:'enter'}; window.scrollTo(0,0); },
   passDeal:d=>{ const c=byId(+d.id); passDeal(c.id,d.ref); G.toast=reaction(c,d.ref?'refer':'pass',d.ref?FUND_BY[d.ref].name:''); G.fx={t:'pass',id:c.id}; advancePitch(); window.scrollTo(0,0); },
   nextPitch:()=>{ const c=byId(G.deals[G.pitch]); if(c&&c.pitch==='lost'){ G.toast=reaction(c,'lost',c.lead?FUND_BY[c.lead].short:'Another fund'); G.fx={t:'lost',id:c.id}; } else G.fx={t:'enter'}; advancePitch(); window.scrollTo(0,0); },
@@ -2687,7 +2732,7 @@ const ACT={
   nativeShare:()=>{ try{ navigator.share({title:'Power Law Fund challenge',text:shareText(),url:shareLink()}).catch(()=>{}); }catch(e){} },
   askRestart:()=>{G.modal={type:'restart'}},
   restart:()=>{ G=null; START.seed=randomSeed(); window.scrollTo(0,0); },
-  replay:()=>{ const o={fund:G.fundName,diff:G.diff,team:G.team,mode:G.mode,teach:G.teach,thesis:G.thesis,gp:G.gpPct,seed:G.seed,classCode:G.classCode,student:G.student}; newGame(o); startQuarterUI(); window.scrollTo(0,0); },
+  replay:()=>{ const o={fund:G.fundName,diff:G.diff,team:G.team,mode:G.mode,teachMode:G.teachMode,review:G.review,thesis:G.thesis,gp:G.gpPct,seed:G.seed,classCode:G.classCode,student:G.student}; newGame(o); startQuarterUI(); window.scrollTo(0,0); },
 };
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]'); if(!el) return;
@@ -2735,13 +2780,14 @@ const THESES=['Generalist',...SECTORS];
 const MODE_CH={class:'C',full:'F'}, DIFF_CH={easy:'B',normal:'N',hard:'R'}, TEAM_CH={solo:'1',duo:'2',platform:'3'};
 const CK='ABCDEFGHJKMNPQRSTUVWXYZ';
 const chk=str=>CK[hashStr('pl|'+str)%CK.length];
-function classCodeFor(o){ const body=String(o.seed).replace(/\D/g,'').slice(0,9)+'-'+MODE_CH[o.mode]+DIFF_CH[o.diff]+THESES.indexOf(o.thesis)+GP_OPTS.indexOf(o.gp)+(o.teach?1:0)+TEAM_CH[o.team||'duo']; return body+chk(body); }
+function classCodeFor(o){ const body=String(o.seed).replace(/\D/g,'').slice(0,9)+'-'+MODE_CH[o.mode]+DIFF_CH[o.diff]+THESES.indexOf(o.thesis)+GP_OPTS.indexOf(o.gp)+({off:0,play:1,debrief:2}[o.teachMode||(o.teach===false?'off':'play')])+TEAM_CH[o.team||'duo']+(o.review==='quick'?1:0); return body+chk(body); }
 function parseClassCode(raw){
-  const m=String(raw||'').toUpperCase().replace(/[^0-9A-Z-]/g,'').match(/^(\d{3,9})-([CF])([BNR])([0-6])([0-3])([01])([123]?)([A-Z])$/);
-  if(!m) return null; const body=`${m[1]}-${m[2]}${m[3]}${m[4]}${m[5]}${m[6]}${m[7]}`; if(chk(body)!==m[8]) return null;
-  return {code:body+m[8],seed:m[1],mode:m[2]==='C'?'class':'full',diff:{B:'easy',N:'normal',R:'hard'}[m[3]],thesis:THESES[+m[4]],gp:GP_OPTS[+m[5]],teach:m[6]==='1',team:{'1':'solo','2':'duo','3':'platform'}[m[7]]||'duo'};
+  const m=String(raw||'').toUpperCase().replace(/[^0-9A-Z-]/g,'').match(/^(\d{3,9})-([CF])([BNR])([0-6])([0-3])([012])([123]?)([01]?)([A-Z])$/);
+  if(!m) return null; const body=`${m[1]}-${m[2]}${m[3]}${m[4]}${m[5]}${m[6]}${m[7]}${m[8]}`; if(chk(body)!==m[9]) return null;
+  const teachMode=['off','play','debrief'][+m[6]];
+  return {code:body+m[9],seed:m[1],mode:m[2]==='C'?'class':'full',diff:{B:'easy',N:'normal',R:'hard'}[m[3]],thesis:THESES[+m[4]],gp:GP_OPTS[+m[5]],teachMode,teach:teachMode!=='off',team:{'1':'solo','2':'duo','3':'platform'}[m[7]]||'duo',review:m[8]==='1'?'quick':'cards'};
 }
-const settingsLine=o=>`${MODES[o.mode].label} · ${DIFFS[o.diff].label} · ${TEAMS[o.team||'duo'].label} · ${o.thesis} thesis · GP commitment ${o.gp?pct(o.gp,0):'none'}${o.teach?' · teaching moments on':''}`;
+const settingsLine=o=>`${MODES[o.mode].label} · ${DIFFS[o.diff].label} · ${TEAMS[o.team||'duo'].label} · ${o.thesis} thesis · GP commitment ${o.gp?pct(o.gp,0):'none'} · ${TEACH_LABEL[o.teachMode||(o.teach===false?'off':'play')]}${MODES[o.mode].yearly?` · ${o.review==='quick'?'quick year-end review':'year-end decisions one at a time'}`:''}`;
 
 // Result codes: base64url JSON plus a checksum that catches typos and casual edits (not tampering-proof).
 function b64e(str){ return btoa(unescape(encodeURIComponent(str))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
@@ -2757,7 +2803,7 @@ function resultPayload(){
     tv:r4(R.tvpi),ir:r4(R.netIrr),dp:r4(R.dpi),mo:r4(R.moic),gi:r4(R.irr),
     co:own.length,ex:own.filter(c=>c.status==='exited').length,dd:own.filter(c=>c.status==='dead').length,
     inv:Math.round(R.invested),ini:Math.round(initial),pm:r4(prem),lo:G.companies.filter(c=>c.pitch==='lost').length,
-    ng:own.filter(c=>c.negCap).length,ca:G.callsMade,dh:G.diligenceHours,up:G.stats.updates,tm:G.team,
+    ng:own.filter(c=>c.negCap).length,tc:G.teachMode,rv:G.review,ca:G.callsMade,dh:G.diligenceHours,up:G.stats.updates,tm:G.team,
     pr:G.stats.prorata,br:G.stats.bridge,of:G.stats.offer,rp:Math.round(G.rep),ls:G.lessonsSeen.length,
     bd:(G.badges||[]).length,ts:r4(top/tot),cy:Math.round(R.carry),mi:G.startedAt?Math.round((Date.now()-G.startedAt)/60000):null};
 }
@@ -2769,13 +2815,13 @@ function parseResultCode(raw){
   if(!p||p.v!==1||typeof p.c!=='string') return {err:'the code could not be read'};
   const num=x=>typeof x==='number'&&isFinite(x)?x:null, pair=a=>Array.isArray(a)&&a.length===2?a.map(x=>num(x)||0):[0,0], str=(x,n)=>typeof x==='string'?x.slice(0,n):'';
   return {r:{v:1,c:str(p.c,20),n:str(p.n,40)||'Unnamed student',f:str(p.f,28),s:str(p.s,12),tv:num(p.tv),ir:num(p.ir),dp:num(p.dp),mo:num(p.mo),gi:num(p.gi),
-    co:num(p.co)||0,ex:num(p.ex)||0,dd:num(p.dd)||0,inv:num(p.inv)||0,ini:num(p.ini)||0,pm:num(p.pm),lo:num(p.lo)||0,ng:num(p.ng)||0,ca:num(p.ca)||0,dh:num(p.dh),up:num(p.up)||0,tm:typeof p.tm==='string'&&TEAMS[p.tm]?p.tm:'',
+    co:num(p.co)||0,ex:num(p.ex)||0,dd:num(p.dd)||0,inv:num(p.inv)||0,ini:num(p.ini)||0,pm:num(p.pm),lo:num(p.lo)||0,ng:num(p.ng)||0,tc:['play','debrief','off'].includes(p.tc)?p.tc:'',rv:['cards','quick'].includes(p.rv)?p.rv:'',ca:num(p.ca)||0,dh:num(p.dh),up:num(p.up)||0,tm:typeof p.tm==='string'&&TEAMS[p.tm]?p.tm:'',
     pr:pair(p.pr),br:pair(p.br),of:pair(p.of),rp:num(p.rp),ls:num(p.ls)||0,bd:num(p.bd)||0,ts:num(p.ts),cy:num(p.cy)||0,mi:num(p.mi)}, id:m[2]+'-'+hashStr(m[1]).toString(36)};
 }
 
 // Storage for the instructor: the page's shared database when this view has it (owner and
 // editors only, by the page's access rules), otherwise this browser's local storage.
-const INST={ready:false,kind:'local',db:null,canTeach:null,classes:[],sel:null,results:{},paste:'',form:{name:'',mode:'class',diff:'normal',team:'duo',thesis:'Generalist',gp:0.01,teach:true},msg:'',sort:'tv',copied:''};
+const INST={ready:false,kind:'local',db:null,canTeach:null,classes:[],sel:null,results:{},paste:'',form:{name:'',mode:'class',diff:'normal',team:'duo',teachMode:'play',review:'cards',thesis:'Generalist',gp:0.01,teach:true},msg:'',sort:'tv',copied:''};
 const LKEY='pl-instructor-v1';
 const lread=()=>{ try{ return JSON.parse(localStorage.getItem(LKEY)||'{}'); }catch(e){ return {}; } };
 const lwrite=o=>{ try{ localStorage.setItem(LKEY,JSON.stringify(o)); return true; }catch(e){ return false; } };
@@ -2812,12 +2858,18 @@ async function instSaveResult(code,id,r){
   if(INST.kind==='db') await INST.db.doc('classes/'+code+'/results/'+id).set(r);
   else { const o=lread(); const c=o.classes&&o.classes[code]; if(!c) throw {code:'local'}; c.results=c.results||{}; c.results[id]=r; if(!lwrite(o)) throw {code:'local'}; }
 }
+async function instSaveSummary(C){
+  const rs=INST.results[C.code]||[]; const sm={n:rs.length,min:med(rs.map(r=>r.mi)),irr:med(rs.filter(r=>r.ir!=null).map(r=>r.ir)),tv:med(rs.map(r=>r.tv))};
+  C.summary=sm; try{ await instSaveClass(C); }catch(e){}
+}
 async function instDeleteResult(code,id){
   if(INST.kind==='db') await INST.db.doc('classes/'+code+'/results/'+id).delete();
   else { const o=lread(); const c=o.classes&&o.classes[code]; if(c&&c.results){ delete c.results[id]; lwrite(o); } }
 }
 
 // ---------- instructor views ----------
+// Median play time by setting, from tools/session-length.js (class session, two partners).
+function estMinutes(o){ if(o.mode!=='class') return '120+'; const q=o.review==='quick', l=o.teachMode==='play'; return q&&l?55:q?50:l?60:55; }
 const med=a=>{ const s=a.filter(x=>x!=null&&isFinite(x)).sort((x,y)=>x-y); if(!s.length) return null; const m=s.length>>1; return s.length%2?s[m]:(s[m-1]+s[m])/2; };
 const foShare=r=>r.inv>0?Math.max(0,1-r.ini/r.inv):null;
 function renderInstructor(){
@@ -2843,12 +2895,14 @@ function renderClassList(){
         <div class="sb"><h3>Team size</h3>${seg('Team size',Object.entries(TEAMS).map(([k,t])=>[k,t.label]),F.team,'instTeam')}<p class="hint">${TEAMS[F.team].blurb} Smaller teams make diligence a harder trade-off.</p></div>
         <label class="f" for="clsThesis">Thesis for every student<select id="clsThesis">${THESES.map(x=>`<option ${F.thesis===x?'selected':''}>${x}</option>`).join('')}</select></label>
         <div class="sb"><h3>GP commitment</h3>${seg('GP commitment',GP_OPTS.map(x=>[String(x),x?pct(x,0):'None']),String(F.gp),'instGp')}</div>
-        <label class="teachopt" for="clsTeach"><input type="checkbox" id="clsTeach" data-act="instTeach" ${F.teach?'checked':''}> Teaching moments with discussion questions</label>
+        <div class="sb"><h3>Teaching moments</h3>${seg('Teaching moments',TEACH_OPTS,F.teachMode,'instTeachMode')}<p class="hint">${F.teachMode==='play'?'Cards appear as concepts come up. Adds about 5 minutes.':F.teachMode==='debrief'?'Cards are saved silently and shown after the game, ready for your debrief.':'No teaching cards.'}</p></div>
+        ${MODES[F.mode].yearly?`<div class="sb"><h3>Year-end decisions</h3>${seg('Year-end decisions',REVIEW_OPTS,F.review,'instReview')}<p class="hint">${F.review==='quick'?'Each year\u2019s follow-ons, bridges and offers in one table with one-tap choices. Faster.':'Each decision as its own card with fuller context.'}</p></div>`:''}
+        <p class="hint">Estimated median play time with these settings: <b>${estMinutes(F)} minutes</b>. To A/B test, create two classes that differ in one setting and compare them in your class list.</p>
         <p class="hint">Everyone in the class plays the same market and the same founders, so results are comparable.</p>
         <button class="primary cta" data-act="instCreate">Create class</button>
       </section>
       <section class="inst-list" aria-label="Your classes"><h2>Your classes</h2>
-        ${INST.classes.length?INST.classes.map(c=>`<button class="card cls-row" data-act="instOpen" data-k="${esc(c.code)}"><b>${esc(c.name||'Untitled class')}</b><span class="num">${esc(c.code)}</span><small>${esc(settingsLine(c))}</small></button>`).join('')
+        ${INST.classes.length?INST.classes.map(c=>`<button class="card cls-row" data-act="instOpen" data-k="${esc(c.code)}"><b>${esc(c.name||'Untitled class')}</b><span class="num">${esc(c.code)}</span><small>${esc(settingsLine(c))}</small>${c.summary&&c.summary.n?`<span class="cls-sum">${c.summary.n} result${c.summary.n>1?'s':''} · median ${c.summary.min!=null?Math.round(c.summary.min)+' min':'time n/a'} · net IRR ${c.summary.irr!=null?pct(c.summary.irr,1):'—'} · net TVPI ${c.summary.tv!=null?fmtX(c.summary.tv):'—'}</span>`:'<span class="cls-sum muted">No results yet</span>'}</button>`).join('')
           :'<p class="muted">No classes yet. Create one to get a class code.</p>'}
       </section>
     </div>`;
@@ -2903,8 +2957,8 @@ function renderClass(C){
 }
 function classCsv(C){
   const rs=INST.results[C.code]||[], q=v=>{ const s=v==null?'':String(v); return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; };
-  const head=['student','fund','net_tvpi','net_irr','net_dpi','gross_moic','gross_irr','companies','exits','shutdowns','invested','first_checks','follow_on_share','price_vs_first_close','rounds_lost','negotiated_caps','diligence_calls','diligence_hours','update_calls','prorata_taken','prorata_passed','bridges_funded','bridges_declined','offers_sold','offers_held','founder_rep','lessons','achievements','top_company_share','carry','minutes'];
-  const rows=rs.map(r=>[r.n,r.f,r.tv,r.ir,r.dp,r.mo,r.gi,r.co,r.ex,r.dd,r.inv,r.ini,foShare(r),r.pm,r.lo,r.ng,r.ca,r.dh,r.up,r.pr[0],r.pr[1],r.br[0],r.br[1],r.of[0],r.of[1],r.rp,r.ls,r.bd,r.ts,r.cy,r.mi]);
+  const head=['student','fund','net_tvpi','net_irr','net_dpi','gross_moic','gross_irr','companies','exits','shutdowns','invested','first_checks','follow_on_share','price_vs_first_close','rounds_lost','negotiated_caps','teaching_moments_setting','year_end_review','diligence_calls','diligence_hours','update_calls','prorata_taken','prorata_passed','bridges_funded','bridges_declined','offers_sold','offers_held','founder_rep','lessons','achievements','top_company_share','carry','minutes'];
+  const rows=rs.map(r=>[r.n,r.f,r.tv,r.ir,r.dp,r.mo,r.gi,r.co,r.ex,r.dd,r.inv,r.ini,foShare(r),r.pm,r.lo,r.ng,r.tc,r.rv,r.ca,r.dh,r.up,r.pr[0],r.pr[1],r.br[0],r.br[1],r.of[0],r.of[1],r.rp,r.ls,r.bd,r.ts,r.cy,r.mi]);
   return [head,...rows].map(r=>r.map(q).join(',')).join('\n');
 }
 async function copyText(t,flag,target){ try{ await navigator.clipboard.writeText(t); target.copied=flag; }catch(e){ target.copied=''; const ta=document.getElementById('codeBox')||document.getElementById('instrText'); if(ta&&ta.select) ta.select(); } render(); }
@@ -2913,7 +2967,7 @@ Object.assign(ACT,{
   openInst:()=>{ START.view='inst'; window.scrollTo(0,0); },
   instExit:()=>{ START.view=null; window.scrollTo(0,0); },
   instList:()=>{ INST.sel=null; INST.msg=''; INST.importMsg=''; },
-  instMode:d=>{ INST.form.mode=d.k; }, instTeam:d=>{ INST.form.team=d.k; }, instDiff:d=>{ INST.form.diff=d.k; }, instGp:d=>{ INST.form.gp=+d.k; }, instTeach:()=>{ INST.form.teach=!INST.form.teach; },
+  instMode:d=>{ INST.form.mode=d.k; }, instTeachMode:d=>{ INST.form.teachMode=d.k; INST.form.teach=d.k!=='off'; }, instReview:d=>{ INST.form.review=d.k; }, instTeam:d=>{ INST.form.team=d.k; }, instDiff:d=>{ INST.form.diff=d.k; }, instGp:d=>{ INST.form.gp=+d.k; }, instTeach:()=>{ INST.form.teach=!INST.form.teach; },
   instCreate:()=>{ const F=INST.form, seed=randomSeed(), c={...F,name:(F.name||'').trim()||'Untitled class',seed,createdAt:Date.now()}; c.code=classCodeFor(c);
     instSaveClass(c).then(()=>{ INST.classes.unshift(c); INST.sel=c.code; INST.results[c.code]=[]; INST.form.name=''; INST.msg=''; render(); })
       .catch(()=>{ INST.msg='The class could not be saved. Check that you are signed in as the page owner, then try again.'; render(); }); },
@@ -2923,9 +2977,9 @@ Object.assign(ACT,{
     let ok=0,dup=0; const bad=[]; const have=new Set((INST.results[C.code]||[]).map(r=>r._id)); const todo=[];
     lines.forEach((ln,i)=>{ const p=parseResultCode(ln); if(p.err){ bad.push(`code ${i+1}: ${p.err}`); return; } if(p.r.c!==C.code){ bad.push(`${esc(p.r.n)}: played class ${esc(p.r.c||'none')}, not this one`); return; } if(have.has(p.id)) dup++; todo.push(p); });
     (async()=>{ for(const p of todo){ try{ await instSaveResult(C.code,p.id,{...p.r,importedAt:Date.now()}); ok++; }catch(e){ bad.push(`${esc(p.r.n)}: could not be saved`); } }
-      await instLoadResults(C.code); INST.paste=bad.length?INST.paste:'';
+      await instLoadResults(C.code); await instSaveSummary(C); INST.paste=bad.length?INST.paste:'';
       INST.importMsg=`${ok} result${ok===1?'':'s'} added${dup?` (${dup} already here, updated)`:''}.${bad.length?' Not added: '+bad.join('; ')+'.':''}`; render(); })(); },
-  instDel:d=>{ const C=INST.sel; instDeleteResult(C,d.k).then(()=>instLoadResults(C)).then(render).catch(()=>{ INST.msg='That result could not be removed. Try again.'; render(); }); },
+  instDel:d=>{ const C=INST.sel; instDeleteResult(C,d.k).then(()=>instLoadResults(C)).then(()=>instSaveSummary(INST.classes.find(c=>c.code===C))).then(render).catch(()=>{ INST.msg='That result could not be removed. Try again.'; render(); }); },
   instCopy:d=>{ const C=INST.classes.find(c=>c.code===INST.sel); if(!C) return; copyText(d.k==='code'?C.code:document.getElementById('instrText').textContent,d.k,INST); },
   instCsv:async()=>{ const C=INST.classes.find(c=>c.code===INST.sel); if(!C) return; const csv=classCsv(C), name=(C.name||'class').replace(/[^\w-]+/g,'_')+'_results.csv';
     try{ const dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null; if(dl){ await dl.save({filename:name,data:csv}); return; } }catch(e){}
@@ -2934,7 +2988,7 @@ Object.assign(ACT,{
   joinClass:()=>{ const c=parseClassCode(START.joinCode); const nm=(START.studentName||'').trim();
     if(!c){ START.joinMsg='That class code is not valid. Check it with your instructor; the last letter is a check letter, so one typo makes it fail.'; return; }
     if(!nm){ START.joinMsg='Enter your name so your instructor can match your result.'; return; }
-    START.cls=c; START.joinMsg=''; Object.assign(START,{seed:c.seed,mode:c.mode,diff:c.diff,thesis:c.thesis,gp:c.gp,teach:c.teach,team:c.team}); },
+    START.cls=c; START.joinMsg=''; Object.assign(START,{seed:c.seed,mode:c.mode,diff:c.diff,thesis:c.thesis,gp:c.gp,teach:c.teach,teachMode:c.teachMode,review:c.review,team:c.team}); },
   leaveClass:()=>{ START.cls=null; START.seed=randomSeed(); },
   copyResult:()=>{ copyText(resultCode(),'res',G); },
 });
@@ -2951,7 +3005,7 @@ document.addEventListener('change',e=>{ if(e.target.id==='clsThesis') INST.form.
   try{
     const h=location.hash.slice(1); let m;
     if((m=h.match(/^class-([0-9A-Za-z-]+)$/))) START.joinCode=m[1];
-    else if((m=h.match(/^ch-(\d{3,9}-[A-Za-z0-9]{6,7})-(\d{1,6})$/))){ START.joinCode=m[1]; const beat=+m[2]/100; if(beat>0&&beat<1000) START.challenge={beat,from:'A friend'}; }
+    else if((m=h.match(/^ch-(\d{3,9}-[A-Za-z0-9]{6,8})-(\d{1,6})$/))){ START.joinCode=m[1]; const beat=+m[2]/100; if(beat>0&&beat<1000) START.challenge={beat,from:'A friend'}; }
   }catch(e){}
 })();
 render();

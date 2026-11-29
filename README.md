@@ -44,6 +44,7 @@ python3 -m http.server 8000
 - **Students** choose *Join a class*, enter the code and their name, and play. At the end they get a **result code** to submit through the LMS, a form or email.
 - **Paste result codes** into the dashboard for a results table, summary, net IRR against real-fund tiers, auto-generated discussion prompts and a CSV export.
 - When published, classes and imported results are stored in the page's shared database, readable and writable only by the owner and editors (`db` rule: read and write at `admin`). Students never need write access, so students outside the owner's organization can take part.
+- **A/B settings per class**: teaching moments *during play*, *after the game* (recorded silently, shown in the year-10 report) or *off*; year-end decisions *one at a time* or in a *quick review* table. Class codes carry the settings, result codes record them, and the class list shows each class's median play time and returns so two sections can be compared. `node tools/session-length.js` estimates each combination.
 - A link ending in `#class-CODE` fills in the class code; `#ch-CODE-SCORE` is a friend challenge.
 
 ## Benchmarks and calibration

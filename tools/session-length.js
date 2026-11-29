@@ -35,6 +35,7 @@ console.log('\n=== '+label+' ===\nPART 1: what a class session contains (300 gam
 console.log(Object.entries(avg).map(([k,v])=>`  ${k.padEnd(10)} ${v.toFixed(1)}`).join('\n'));
 // Part 2: seconds per action [fast, typical, careful] — estimates, not measurements
 const T={walkthrough:[60,120,210],lobbies:[6,10,20],pitches:[20,40,75],calls:[25,45,75],invests:[8,15,25],turns:[4,8,15],decisions:[10,20,40],updates:[8,15,25],support:[8,15,25],events:[3,6,12],lessons:[12,25,50],endgame:[60,150,300],quarterOverhead:[8,20,40]};
+if(opt.T) Object.assign(T,opt.T);
 const persona=[[0.3,0],[0.5,1],[0.2,2]];
 function lognorm(m,sd){ const u=Math.max(rnd(),1e-9),v=rnd(); return m*Math.exp(sd*Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)-sd*sd/2); }
 const mins=[]; seed=4242;
@@ -56,4 +57,9 @@ if(opt.detail) console.log('\nWhere a typical student’s time goes (minutes):')
 console.log('  total      ',Object.values(typ).reduce((a,b)=>a+b,0).toFixed(1));
 
 }
-scenario('Class session as built: 3 founders a quarter, harvest a year at a time',{built:true,detail:true});
+// The two instructor settings an A/B test compares. Quick review roughly halves the time per
+// year-end decision; teaching moments after the game remove the cards from play time.
+for(const [label,quick,lessons] of [['One at a time, teaching during play (default)',false,true],['Quick review, teaching during play',true,true],['One at a time, teaching after the game',false,false],['Quick review, teaching after the game',true,false]]){
+  const over={}; if(quick) over.decisions=[5,10,20]; if(!lessons) over.lessons=[0,0,0];
+  scenario('Class session · '+label,{built:true,T:over});
+}
