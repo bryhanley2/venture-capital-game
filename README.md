@@ -37,6 +37,14 @@ python3 -m http.server 8000
 - **Field notes**: practitioner notes from the author's Venture Institute (Decile Group, Cohort 7) work and fund experience, written in the author's own words, shown in the Notebook and on teaching cards.
 - **Notebook** tab (lessons, field notes, glossary, fund log) and a discussion guide in the year-10 report.
 
+## Classroom use
+
+- **Instructor dashboard** (link at the bottom of the start page): create a class to get a class code that fixes the market seed and settings for every student.
+- **Students** choose *Join a class*, enter the code and their name, and play. At the end they get a **result code** to submit through the LMS, a form or email.
+- **Paste result codes** into the dashboard for a results table, summary, net IRR against real-fund tiers, auto-generated discussion prompts and a CSV export.
+- When published, classes and imported results are stored in the page's shared database, readable and writable only by the owner and editors (`db` rule: read and write at `admin`). Students never need write access, so students outside the owner's organization can take part.
+- A link ending in `#class-CODE` fills in the class code; `#ch-CODE-SCORE` is a friend challenge.
+
 ## Benchmarks and calibration
 
 The end screen compares net IRR with real funds: Carta VC Fund Performance Report, Q1 2025 (2017 vintage) — bottom quartile 5.0%, median 11.5%, top quartile 18.7%, top decile 28.3% — and the S&P 500 10-year return of 13.6% (Cambridge Associates, H1 2025). Deal outcomes are compared with the Correlation Ventures mix: 35% total loss, 29% below cost, 22% at 1–3x, 14% at 3x+.

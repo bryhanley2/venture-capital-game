@@ -589,6 +589,37 @@ details summary{cursor:pointer;font-weight:600}
 .dsec dl div[title]{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .dsec dl .def-pop{display:block;font-size:.82rem;line-height:1.45;color:var(--ink);background:var(--accent-soft);border-left:3px solid var(--accent);border-radius:0 5px 5px 0;padding:6px 10px;margin:2px 0 4px}
 .dsec dl div.def-open dt{color:var(--accent)}
+/* ---- Classroom ---- */
+.joinbox{border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:var(--paper)}
+.joinbox summary{cursor:pointer;font-weight:600;font-size:.9rem}
+.joinrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:10px}
+.classbox{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--accent);background:var(--accent-soft);border-radius:6px}
+.classbox small{display:block;font-size:.78rem;color:var(--muted);font-weight:600}
+.classbox b{font-size:1.25rem}
+.instlink{font-size:.88rem;color:var(--muted)}
+.linkbtn{border:0;background:none;padding:0;color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:3px;font-size:inherit}
+.inst{padding-block:28px 64px;display:grid;gap:18px}
+.inst-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.inst-h{font-size:clamp(1.6rem,3vw,2.1rem);font-weight:650;letter-spacing:-.01em}
+.inst-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+.inst-list{display:grid;gap:8px;align-content:start}
+.cls-row{text-align:left;display:grid;gap:2px;padding:12px 14px;font-weight:400}
+.cls-row .num{font-size:.9rem;color:var(--accent);font-weight:600}
+.cls-row small{color:var(--muted);font-size:.8rem}
+.inst-classhead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.codebox{display:grid;gap:4px;justify-items:start;padding:12px 16px;border:1px solid var(--accent);background:var(--accent-soft);border-radius:6px}
+.codebox small{font-size:.78rem;color:var(--muted);font-weight:600}
+.codebox b{font-size:1.6rem;letter-spacing:.02em}
+.inst-sec{padding:16px;display:grid;gap:10px}
+.inst-sec h2{font-size:1.1rem;font-weight:650}
+.inst textarea,.submit textarea,.wcode{width:100%;font:inherit;font-size:.82rem;font-family:ui-monospace,Menlo,Consolas,monospace;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);resize:vertical;word-break:break-all}
+.prompts{margin:0;padding-left:1.2rem;display:grid;gap:10px;font-size:.9rem}
+.rtable .th{border:0;background:none;padding:0;font:inherit;font-weight:600;color:inherit;cursor:pointer;white-space:nowrap}
+.rtable .th.on{color:var(--accent)}
+.submit{padding:16px 18px;display:grid;gap:10px;border-color:var(--accent)}
+.submit h2{font-size:1.2rem;font-weight:650}
+.wcode{max-width:52ch}
+@media (max-width:760px){.inst-grid{grid-template-columns:1fr}.joinrow{grid-template-columns:1fr}}
 /* ---- Walkthrough ---- */
 .tut{display:grid;gap:14px}
 .tut-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -615,7 +646,8 @@ body{font-variant-numeric:tabular-nums}
 button{border-radius:5px}
 .chip,.lu,.terms-chips span,.hud-phase{border-radius:4px}
 .seg{border-radius:6px}.seg button{border-radius:4px}
-.wstat small,.tut-flow span,.eyebrow,.dsec h4,.kpi small,.hm small,.stat small,.facts small,.terms dt,.lu-t small,.lad-axis,.fnote b,.lq b,.tomb-kind,.wverdict,.lessons .lq b,.bdg small,.badge-toast small,  font-family:var(--f-body);text-transform:none;letter-spacing:0;font-size:.78rem;font-weight:600}
+.wstat small,.tut-flow span,.eyebrow,.dsec h4,.kpi small,.hm small,.stat small,.facts small,.terms dt,.lu-t small,.lad-axis,.fnote b,.lq b,.tomb-kind,.wverdict,.lessons .lq b,.bdg small,.badge-toast small,.glance th{
+  font-family:var(--f-body);text-transform:none;letter-spacing:0;font-size:.78rem;font-weight:600}
 .eyebrow,.dsec h4,.kpi small,.hm small,.stat small,.facts small,.terms dt,.lu-t small{color:var(--muted)}
 .dsec h4{font-size:.8rem;color:var(--ink)}
 .tag,.legend-line .tag{font-family:var(--f-body);text-transform:none;letter-spacing:0;font-size:.7rem;border-radius:3px}
@@ -1023,6 +1055,7 @@ function newGame(o){
     gpPct, gpCommit, gpKept:GP_WEALTH-gpCommit, investable, gpShare:gpCommit/investable,
     lp:{called:0, fees:0, dist:0}, gp:{called:0, dist:0, carry:0}, lpFlows:[], hist:[],
     mode:MODES[o.mode]?o.mode:'class', teach:o.teach!==false, lessonsSeen:[], lessonQ:[],
+    classCode:o.classCode||null, student:o.student||'', stats:{prorata:[0,0],bridge:[0,0],offer:[0,0]},
     q:0, cash:investable, calls:Math.round(D.calls*MODE.callMult), hours:D.hours,
     rate:D.rate, regime:D.start, rateHist:[D.rate], regimeHist:[D.start], shocks:[],
     marketRng:mulberry32(hashStr(o.seed+'|market')), dealRng:mulberry32(hashStr(o.seed+'|deals')), refRng:mulberry32(hashStr(o.seed+'|refs')),
@@ -1321,6 +1354,7 @@ function invest(cid,amt){
 }
 function decide(pid,choice){
   const i=G.pending.findIndex(p=>p.pid===pid); if(i<0) return; const p=G.pending[i]; const c=byId(p.cid);
+  if(G.stats){ const k=p.type==='prorata'?'prorata':p.type==='offer'?'offer':'bridge'; G.stats[k][(p.type==='prorata'&&choice==='pass')||(p.type==='bridge'&&choice!=='accept')||(p.type==='offer'&&choice!=='accept')?1:0]++; }
   if(p.type==='prorata'){
     if(choice==='pass') passProRata(c,p);
     else { const amt=Math.min(G.cash,p.amount*(choice==='half'?0.5:1)); if(amt>0){
@@ -1601,6 +1635,21 @@ const FUND_TERMS=[
   ['American waterfall','American (deal-by-deal) waterfall','Profits are split one exit at a time. When a company sells above cost, the GP takes 20% of that deal\u2019s profit right away, even if other companies are losing money. A clawback at the end returns any carry above 20% of the whole fund\u2019s profit. A European waterfall instead pays no carry until LPs get all their capital back.'],
   ['10-year life','Fund life','The fund invests in new companies for its first years (two in a class session, four in a full fund), then spends the rest supporting and exiting them. At year ten, anything not yet sold is counted at its last valuation.'],
 ];
+function renderClassSetup(){ return `
+      <h2>Your class</h2>
+      <div class="classbox"><div><small>Class code</small><b class="num">${esc(START.cls.code)}</b></div><button class="ghost small" data-act="leaveClass">Leave class</button></div>
+      <p class="hint">Your instructor set these, so everyone plays the same market and founders: ${esc(settingsLine(START.cls))}.</p>
+      <label class="f" for="fundName">Fund name<input id="fundName" value="${esc(START.fund)}" maxlength="28"></label>
+      <p class="hint">Playing as <b>${esc((START.studentName||'').trim())}</b>. At the end you will get a result code to send to your instructor.</p>
+      <label class="teachopt" for="tutChk"><input type="checkbox" id="tutChk" data-act="toggleTut" ${START.tutorial?'checked':''}> Start with a short walkthrough of how to play</label>
+`; }
+function renderJoin(){ return `
+      <details class="joinbox" ${START.joinCode||START.joinMsg?'open':''}><summary>Playing for a class? Join with a class code</summary>
+        <div class="joinrow"><label class="f" for="joinCode">Class code<input id="joinCode" value="${esc(START.joinCode||'')}" maxlength="20" autocomplete="off" placeholder="e.g. 48213-CN011Q"></label>
+        <label class="f" for="studentName">Your name<input id="studentName" value="${esc(START.studentName||'')}" maxlength="40" autocomplete="name"></label>
+        <button class="primary" data-act="joinClass">Join</button></div>
+        ${START.joinMsg?`<p class="flag warn" role="status">${esc(START.joinMsg)}</p>`:''}</details>
+`; }
 function seg(name,opts,cur,act){
   return `<div class="seg" role="radiogroup" aria-label="${name}">${opts.map(([k,l])=>`<button class="${cur===k?'on':''}" role="radio" aria-checked="${cur===k}" data-act="${act}" data-k="${k}">${l}</button>`).join('')}</div>`;
 }
@@ -1622,6 +1671,7 @@ function renderStart(){
     </section>
     <section class="card setup" aria-label="Fund setup">
       ${START.challenge?`<div class="challenge"><b>You've been challenged.</b> ${esc(START.challenge.from)} returned <b>${START.challenge.beat.toFixed(2)}x net TVPI</b> on seed ${esc(START.seed)}. Same market, same deals. Beat it.</div>`:''}
+${START.cls?renderClassSetup():renderJoin()+`
       <h2>Set up your fund</h2>
       <div class="step"><span class="sn">1</span><div class="sb"><h3>Session</h3>
         ${seg('Session length',Object.entries(MODES).map(([k,m])=>[k,m.label]),START.mode,'pickMode')}
@@ -1637,16 +1687,18 @@ function renderStart(){
           <label class="f" for="thesisSel">Thesis
             <select id="thesisSel">${['Generalist',...SECTORS].map(x=>`<option ${START.thesis===x?'selected':''}>${x}</option>`).join('')}</select></label>
           <label class="f" for="seedInput">Market seed
-            <span class="seedrow"><input id="seedInput" value="${esc(START.seed)}" inputmode="numeric" maxlength="12"><button class="small" data-act="newSeed" type="button">New</button></span></label>
+            <span class="seedrow"><input id="seedInput" value="${esc(START.seed)}" inputmode="numeric" maxlength="9" pattern="[0-9]*"><button class="small" data-act="newSeed" type="button">New</button></span></label>
         </div>
         <p class="hint">A sector thesis brings more deals in that sector and makes your support count 30% more, but concentrates risk. For a class, give everyone the same seed.</p></div></div>
       <div class="step"><span class="sn">4</span><div class="sb"><h3>GP commitment</h3>
         ${seg('GP commitment',GP_OPTS.map(x=>[String(x),x?pct(x,0)+' · '+fmt$(FUND*x):'None']),String(START.gp),'pickGp')}
         <p class="hint">Your own money in the fund, from ${fmt$(GP_WEALTH)} of personal capital. It pays no fees or carry and adds dry powder. You keep ${fmt$(GP_WEALTH-FUND*START.gp)}.</p></div></div>
+`}
       <div class="terms-chips" aria-label="Fund terms">${FUND_TERMS.map(([l,t,d],i)=>`<span class="tip ${i>=FUND_TERMS.length-2?'r':''}"><button type="button" class="tip-btn" aria-describedby="tip-${i}">${l}</button><span class="tip-pop" role="tooltip" id="tip-${i}"><b>${t}</b>${d}</span></span>`).join('')}</div>
       <p class="hint" style="margin-top:-6px">Hover or tap a term for a definition.</p>
       <button class="primary big cta" data-act="start">Close the fund and start Year 1</button>
     </section>
+    <p class="instlink">Teaching a class? <button class="linkbtn" data-act="openInst">Open the instructor dashboard</button> to create class codes and collect results.</p>
     <footer class="srcs">Benchmarks: Carta VC Fund Performance Report, Q1 2025 (2017 vintage). S&amp;P 500 10-year return: Cambridge Associates, H1 2025. Outcome mix: Correlation Ventures via Deutsche Bank Wealth Management. Companies, founders and co-investor funds in the game are fictional.</footer>
   </main>`;
 }
@@ -2338,14 +2390,19 @@ function irrPercentile(irr){
   if(irr<=pts[0][0]) return 1; if(irr>=pts[5][0]) return 99;
   for(let i=1;i<pts.length;i++) if(irr<=pts[i][0]){const [x0,y0]=pts[i-1],[x1,y1]=pts[i]; return Math.round(y0+(y1-y0)*(irr-x0)/(x1-x0));}
 }
+function renderSubmit(){
+  return `<section class="card submit" aria-label="Submit your result"><h2>Send your result to your instructor</h2>
+    <p>Class ${esc(G.classCode)} · ${esc(G.student||'')}. Copy this result code and submit it the way your instructor asked.</p>
+    <textarea id="codeBox" readonly rows="3" spellcheck="false">${esc(resultCode())}</textarea>
+    <div><button class="primary" data-act="copyResult">${G.copied==='res'?'Copied ✓':'Copy result code'}</button></div></section>`;
+}
+function challengeCode(){ return classCodeFor({seed:G.seed,mode:G.mode,diff:G.diff,thesis:G.thesis,gp:G.gpPct,teach:G.teach}); }
 function shareLink(){
-  const R=G.result, base=location.href.split('#')[0];
-  const h=new URLSearchParams({seed:G.seed,diff:G.diff,mode:G.mode,thesis:G.thesis,gp:String(G.gpPct),beat:R.tvpi.toFixed(2),from:G.fundName});
-  return base+'#'+h.toString();
+  return '#ch-'+challengeCode()+'-'+Math.max(1,Math.round(G.result.tvpi*100));
 }
 function shareText(){
   const R=G.result, pc=irrPercentile(R.netIrr);
-  return `I ran ${G.fundName} in Power Law Fund: ${fmtX(R.tvpi)} net TVPI${R.netIrr!=null?`, ${pct(R.netIrr,1)} net IRR`:''}${pc!=null?` (better than ~${pc}% of real VC funds)`:''}. Same market, same deals: seed ${G.seed}, ${MODES[G.mode].label}, ${G.D.label}, ${G.thesis} thesis. Can you beat it?`;
+  return `I ran ${G.fundName} in Power Law Fund: ${fmtX(R.tvpi)} net TVPI${R.netIrr!=null?`, ${pct(R.netIrr,1)} net IRR`:''}${pc!=null?` (better than ~${pc}% of real VC funds)`:''}. Same market, same deals: open Power Law, choose Join a class, and enter code ${challengeCode()}. Can you beat it?`;
 }
 
 // The annual LP meeting: a short deck that recaps the fund before the full report.
@@ -2378,10 +2435,14 @@ function renderWrap(M){
     `<p class="eyebrow">Against the market</p><h2>${R.netIrr!=null&&R.netIrr>=SP500_10Y?'You beat the index':'An index fund would have done better'}</h2>
       <div class="wbars">${[{l:'Your fund',v:R.netIrr??-0.05,c:'me'},{l:'Top quartile',v:BENCH_IRR[1].irr,c:''},{l:'S&P 500',v:SP500_10Y,c:'sp'},{l:'Median fund',v:BENCH_IRR[2].irr,c:''}].map(r=>bar(r.l,Math.max(0,r.v),r.c,Math.max(0.3,R.netIrr||0))).join('')}</div>
       <p class="wsrc">Net IRR. ${BENCH_IRR_SRC}</p>`,
+    G.classCode?`<p class="eyebrow">Your result</p><h2>Send it to your instructor</h2>
+      <p class="wline">Class ${esc(G.classCode)}. Copy your result code and submit it the way your instructor asked. It is also on the full report.</p>
+      <textarea id="codeBox" class="wcode" readonly rows="3" spellcheck="false">${esc(resultCode())}</textarea>
+      <div class="row" style="justify-content:center"><button class="primary" data-act="copyResult">${G.copied==='res'?'Copied ✓':'Copy result code'}</button></div>`:
     `<p class="eyebrow">Challenge a friend</p><h2>Same market. Same deals.</h2>
-      <p class="wline">Anyone who plays seed <b>${esc(G.seed)}</b> on ${G.D.label} with a ${esc(G.thesis)} thesis sees exactly the deals and market you did. The only difference is the decisions.</p>
+      <p class="wline">Anyone who joins with code <b>${esc(challengeCode())}</b> sees exactly the deals and market you did. The only difference is the decisions.</p>
       <div class="wquote">${esc(shareText())}</div>
-      <div class="row" style="justify-content:center">${navigator.share?'<button data-act="nativeShare">Share…</button>':''}<button class="primary" data-act="copyShare">${M.copied?'Copied ✓':'Copy challenge link'}</button></div>`,
+      <div class="row" style="justify-content:center">${navigator.share?'<button data-act="nativeShare">Share…</button>':''}<button class="primary" data-act="copyShare">${M.copied?'Copied ✓':'Copy challenge'}</button></div>`,
   ];
   const N=slides.length, i=M.i;
   return `<div class="wrapdeck"><div class="wslide" aria-live="polite">${slides[i]}</div>
@@ -2484,12 +2545,13 @@ function renderEnd(){
     ${R.misses.length?`<section style="display:grid;gap:12px"><h2>Deals you passed on</h2><div class="tablewrap"><table><thead><tr><th>Company</th><th>Sector</th><th>Seen</th><th>Calls</th><th class="n">$1M would be</th></tr></thead><tbody>
       ${R.misses.map(m=>`<tr><td>${esc(m.c.name)}</td><td>${m.c.sector}</td><td>${qLabel(m.c.entryQ)}</td><td>${m.c.calls}</td><td class="n">${fmt$(m.x*1e6)}</td></tr>`).join('')}</tbody></table></div></section>`:''}
     <details class="card" style="padding:14px 16px"><summary>Full fund log</summary><div class="log" style="margin-top:10px">${G.log.map(l=>`<div><span>${qLabel(l.q)}</span><span>${esc(l.text)}</span></div>`).join('')}</div></details>
-    <div class="acts"><button data-act="openWrap" data-i="5">Challenge a friend</button><button data-act="openWrap">Replay the LP meeting</button><button class="primary" data-act="replay">Replay this seed</button><button data-act="restart">New fund, new seed</button></div>
+    ${G.classCode?renderSubmit():''}
+    <div class="acts">${G.classCode?'':'<button data-act="openWrap" data-i="5">Challenge a friend</button>'}<button data-act="openWrap">Replay the LP meeting</button><button class="primary" data-act="replay">Replay this seed</button><button data-act="restart">New fund, new seed</button></div>
   </main>`;
 }
 
 function render(){
-  if(!G){ app.innerHTML=renderStart(); return; }
+  if(!G){ app.innerHTML=START.view==='inst'?renderInstructor():renderStart(); return; }
   if(!G.over&&!G.modal&&G.lessonQ&&G.lessonQ.length){ const L=G.lessonQ[0], C=LESSONS[L.key](L.d); G.lessonLog=G.lessonLog||{}; G.lessonLog[L.key]={t:C.t,b:C.b,qq:C.q,q:L.q,f:C.f}; G.modal={type:'lesson'}; }
   if(G.over){ app.innerHTML=renderEnd()+renderModal(); return; }
   const nOwn=G.companies.filter(c=>c.owned&&(c.status==='alive'||c.status==='bridge')).length;
@@ -2534,7 +2596,7 @@ const ACT={
   pickDiff:d=>{START.diff=d.k},
   pickGp:d=>{START.gp=+(d.k??d.p)},
   newSeed:()=>{START.seed=randomSeed()},
-  start:()=>{ newGame({...START,seed:(START.seed||randomSeed()).trim()}); startQuarterUI(); if(START.tutorial) G.modal={type:'tut',i:0}; window.scrollTo(0,0); },
+  start:()=>{ newGame({...START,seed:(String(START.seed||'').replace(/\D/g,'')||randomSeed()),classCode:START.cls?START.cls.code:null,student:START.cls?(START.studentName||'').trim():''}); G.startedAt=Date.now(); startQuarterUI(); if(START.tutorial) G.modal={type:'tut',i:0}; window.scrollTo(0,0); },
   openTut:()=>{ G.modal={type:'tut',i:0}; },
   tutGo:d=>{ const n=tutSteps().length; G.modal.i=Math.max(0,Math.min(n-1,G.modal.i+(+d.d))); },
   tutClose:()=>{ G.modal=null; },
@@ -2569,11 +2631,11 @@ const ACT={
   gotoPitch:d=>{ G.stage='pitch'; G.pitch=+d.i; G.fx={t:'enter'}; },
   wrapGo:d=>{ const M=G.modal; M.i=Math.max(0,Math.min(5,M.i+(+d.d))); },
   openWrap:d=>{ G.modal={type:'wrap',i:+(d.i||0)}; },
-  copyShare:()=>{ const t=shareText()+' '+shareLink(); try{ navigator.clipboard.writeText(t).then(()=>{G.modal.copied=true;render();},()=>prompt('Copy this challenge:',t)); }catch(e){ prompt('Copy this challenge:',t); } },
+  copyShare:()=>{ const t=shareText()+' (Or add '+shareLink()+' to the end of the game link.)'; try{ navigator.clipboard.writeText(t).then(()=>{G.modal.copied=true;render();},()=>prompt('Copy this challenge:',t)); }catch(e){ prompt('Copy this challenge:',t); } },
   nativeShare:()=>{ try{ navigator.share({title:'Power Law Fund challenge',text:shareText(),url:shareLink()}).catch(()=>{}); }catch(e){} },
   askRestart:()=>{G.modal={type:'restart'}},
   restart:()=>{ G=null; START.seed=randomSeed(); window.scrollTo(0,0); },
-  replay:()=>{ const o={fund:G.fundName,diff:G.diff,mode:G.mode,teach:G.teach,thesis:G.thesis,gp:G.gpPct,seed:G.seed}; newGame(o); startQuarterUI(); window.scrollTo(0,0); },
+  replay:()=>{ const o={fund:G.fundName,diff:G.diff,mode:G.mode,teach:G.teach,thesis:G.thesis,gp:G.gpPct,seed:G.seed,classCode:G.classCode,student:G.student}; newGame(o); startQuarterUI(); window.scrollTo(0,0); },
 };
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]'); if(!el) return;
@@ -2591,7 +2653,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{
   if(e.target.id==='fundName') START.fund=e.target.value;
-  if(e.target.id==='seedInput') START.seed=e.target.value;
+  if(e.target.id==='seedInput'){ const v=e.target.value.replace(/\D/g,'').slice(0,9); if(v!==e.target.value) e.target.value=v; START.seed=v; }
 });
 document.addEventListener('change',e=>{ if(e.target.id==='thesisSel') START.thesis=e.target.value; });
 document.addEventListener('keydown',e=>{
@@ -2612,17 +2674,230 @@ document.addEventListener('keydown',e=>{
   else if(k==='d'&&G.calls>0&&!c.pitch){ ACT.openCall({id:c.id}); render(); }
   else if(k==='i'&&G.cash>0){ ACT.openInvest({id:c.id}); render(); }
 });
-// A challenge link carries the seed and settings in the URL hash, so a friend plays the same fund.
-(function readChallenge(){
+// ---------------------------------------------------------------------------
+// Classroom: class codes, result codes and the instructor dashboard.
+// A class code carries the market seed and settings, so every student plays the
+// same fund. A result code carries one student's outcome back to the instructor.
+// ---------------------------------------------------------------------------
+const THESES=['Generalist',...SECTORS];
+const MODE_CH={class:'C',full:'F'}, DIFF_CH={easy:'B',normal:'N',hard:'R'};
+const CK='ABCDEFGHJKMNPQRSTUVWXYZ';
+const chk=str=>CK[hashStr('pl|'+str)%CK.length];
+function classCodeFor(o){ const body=String(o.seed).replace(/\D/g,'').slice(0,9)+'-'+MODE_CH[o.mode]+DIFF_CH[o.diff]+THESES.indexOf(o.thesis)+GP_OPTS.indexOf(o.gp)+(o.teach?1:0); return body+chk(body); }
+function parseClassCode(raw){
+  const m=String(raw||'').toUpperCase().replace(/[^0-9A-Z-]/g,'').match(/^(\d{3,9})-([CF])([BNR])([0-6])([0-3])([01])([A-Z])$/);
+  if(!m) return null; const body=`${m[1]}-${m[2]}${m[3]}${m[4]}${m[5]}${m[6]}`; if(chk(body)!==m[7]) return null;
+  return {code:body+m[7],seed:m[1],mode:m[2]==='C'?'class':'full',diff:{B:'easy',N:'normal',R:'hard'}[m[3]],thesis:THESES[+m[4]],gp:GP_OPTS[+m[5]],teach:m[6]==='1'};
+}
+const settingsLine=o=>`${MODES[o.mode].label} · ${DIFFS[o.diff].label} · ${o.thesis} thesis · GP commitment ${o.gp?pct(o.gp,0):'none'}${o.teach?' · teaching moments on':''}`;
+
+// Result codes: base64url JSON plus a checksum that catches typos and casual edits (not tampering-proof).
+function b64e(str){ return btoa(unescape(encodeURIComponent(str))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
+function b64d(str){ str=str.replace(/-/g,'+').replace(/_/g,'/'); while(str.length%4) str+='='; return decodeURIComponent(escape(atob(str))); }
+const sum4=str=>hashStr('plr|'+str).toString(36).slice(-4).padStart(4,'0');
+function resultPayload(){
+  const R=G.result, own=G.companies.filter(c=>c.owned), val=c=>valueOf(c);
+  const tot=own.reduce((a,c)=>a+val(c),0)||1, top=own.length?Math.max(...own.map(val)):0;
+  const initial=own.reduce((a,c)=>a+(c.initial||0),0), priced=own.filter(c=>c.entryCap&&c.firstCap);
+  const prem=priced.length?priced.reduce((a,c)=>a+c.entryCap/c.firstCap,0)/priced.length-1:0;
+  const r4=x=>x==null||!isFinite(x)?null:Math.round(x*1e4)/1e4;
+  return {v:1,c:G.classCode,n:G.student,f:G.fundName,s:G.seed,
+    tv:r4(R.tvpi),ir:r4(R.netIrr),dp:r4(R.dpi),mo:r4(R.moic),gi:r4(R.irr),
+    co:own.length,ex:own.filter(c=>c.status==='exited').length,dd:own.filter(c=>c.status==='dead').length,
+    inv:Math.round(R.invested),ini:Math.round(initial),pm:r4(prem),lo:G.companies.filter(c=>c.pitch==='lost').length,
+    ng:own.filter(c=>c.negCap).length,ca:Math.round(G.D.calls*MODES[G.mode].callMult)-G.calls,
+    pr:G.stats.prorata,br:G.stats.bridge,of:G.stats.offer,rp:Math.round(G.rep),ls:G.lessonsSeen.length,
+    bd:(G.badges||[]).length,ts:r4(top/tot),cy:Math.round(R.carry),mi:G.startedAt?Math.round((Date.now()-G.startedAt)/60000):null};
+}
+function resultCode(){ const j=b64e(JSON.stringify(resultPayload())); return 'PLR1.'+j+'.'+sum4(j); }
+function parseResultCode(raw){
+  const m=String(raw||'').trim().match(/^PLR1\.([A-Za-z0-9_-]+)\.([0-9a-z]{4})$/); if(!m) return {err:'not a result code'};
+  if(sum4(m[1])!==m[2]) return {err:'the code was changed or copied incompletely'};
+  let p; try{ p=JSON.parse(b64d(m[1])); }catch(e){ return {err:'the code could not be read'}; }
+  if(!p||p.v!==1||typeof p.c!=='string') return {err:'the code could not be read'};
+  const num=x=>typeof x==='number'&&isFinite(x)?x:null, pair=a=>Array.isArray(a)&&a.length===2?a.map(x=>num(x)||0):[0,0], str=(x,n)=>typeof x==='string'?x.slice(0,n):'';
+  return {r:{v:1,c:str(p.c,20),n:str(p.n,40)||'Unnamed student',f:str(p.f,28),s:str(p.s,12),tv:num(p.tv),ir:num(p.ir),dp:num(p.dp),mo:num(p.mo),gi:num(p.gi),
+    co:num(p.co)||0,ex:num(p.ex)||0,dd:num(p.dd)||0,inv:num(p.inv)||0,ini:num(p.ini)||0,pm:num(p.pm),lo:num(p.lo)||0,ng:num(p.ng)||0,ca:num(p.ca)||0,
+    pr:pair(p.pr),br:pair(p.br),of:pair(p.of),rp:num(p.rp),ls:num(p.ls)||0,bd:num(p.bd)||0,ts:num(p.ts),cy:num(p.cy)||0,mi:num(p.mi)}, id:m[2]+'-'+hashStr(m[1]).toString(36)};
+}
+
+// Storage for the instructor: the page's shared database when this view has it (owner and
+// editors only, by the page's access rules), otherwise this browser's local storage.
+const INST={ready:false,kind:'local',db:null,canTeach:null,classes:[],sel:null,results:{},paste:'',form:{name:'',mode:'class',diff:'normal',thesis:'Generalist',gp:0.01,teach:true},msg:'',sort:'tv',copied:''};
+const LKEY='pl-instructor-v1';
+const lread=()=>{ try{ return JSON.parse(localStorage.getItem(LKEY)||'{}'); }catch(e){ return {}; } };
+const lwrite=o=>{ try{ localStorage.setItem(LKEY,JSON.stringify(o)); return true; }catch(e){ return false; } };
+const withTimeout=(p,ms=10000)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),ms))]);
+async function instInit(){
+  if(INST.ready) return; INST.ready=true;
   try{
-    const h=new URLSearchParams(location.hash.slice(1));
-    const seed=(h.get('seed')||'').replace(/[^0-9a-zA-Z]/g,'').slice(0,12); if(!seed) return;
-    START.seed=seed;
-    if(DIFFS[h.get('diff')]) START.diff=h.get('diff');
-    if(MODES[h.get('mode')]) START.mode=h.get('mode');
-    if(['Generalist',...SECTORS].includes(h.get('thesis'))) START.thesis=h.get('thesis');
-    if(GP_OPTS.includes(+h.get('gp'))) START.gp=+h.get('gp');
-    const beat=parseFloat(h.get('beat')); if(beat>0&&beat<1000) START.challenge={beat, from:(h.get('from')||'A friend').slice(0,28)};
+    const user=window.claude&&window.claude.use?await window.claude.use('user'):null;
+    if(user) INST.canTeach=await user.canEdit();
+    const db=window.claude&&window.claude.use?await window.claude.use('db'):null;
+    if(db&&INST.canTeach!==false){ INST.db=db; INST.kind='db'; }
+  }catch(e){}
+  if(INST.canTeach===null) INST.canTeach=true;
+  await instLoadClasses(); render();
+}
+async function instLoadClasses(){
+  try{
+    if(INST.kind==='db'){ const snap=await withTimeout(INST.db.collection('classes').get()); INST.classes=snap.docs.map(d=>d.data()).filter(Boolean); }
+    else INST.classes=Object.values(lread().classes||{}).map(c=>{ const {results,...rest}=c; return rest; });
+    INST.classes.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  }catch(e){ INST.msg='Your saved classes could not be loaded right now. Try again in a moment.'; }
+}
+async function instLoadResults(code){
+  try{
+    if(INST.kind==='db'){ const snap=await withTimeout(INST.db.collection('classes/'+code+'/results').get()); INST.results[code]=snap.docs.map(d=>({...d.data(),_id:d.id})); }
+    else { const c=(lread().classes||{})[code]; INST.results[code]=c&&c.results?Object.entries(c.results).map(([id,r])=>({...r,_id:id})):[]; }
+  }catch(e){ INST.results[code]=INST.results[code]||[]; INST.msg='Results could not be loaded right now. Try again in a moment.'; }
+}
+async function instSaveClass(c){
+  if(INST.kind==='db') await INST.db.doc('classes/'+c.code).set(c);
+  else { const o=lread(); o.classes=o.classes||{}; o.classes[c.code]={...(o.classes[c.code]||{}),...c}; if(!lwrite(o)) throw {code:'local'}; }
+}
+async function instSaveResult(code,id,r){
+  if(INST.kind==='db') await INST.db.doc('classes/'+code+'/results/'+id).set(r);
+  else { const o=lread(); const c=o.classes&&o.classes[code]; if(!c) throw {code:'local'}; c.results=c.results||{}; c.results[id]=r; if(!lwrite(o)) throw {code:'local'}; }
+}
+async function instDeleteResult(code,id){
+  if(INST.kind==='db') await INST.db.doc('classes/'+code+'/results/'+id).delete();
+  else { const o=lread(); const c=o.classes&&o.classes[code]; if(c&&c.results){ delete c.results[id]; lwrite(o); } }
+}
+
+// ---------- instructor views ----------
+const med=a=>{ const s=a.filter(x=>x!=null&&isFinite(x)).sort((x,y)=>x-y); if(!s.length) return null; const m=s.length>>1; return s.length%2?s[m]:(s[m-1]+s[m])/2; };
+const foShare=r=>r.inv>0?Math.max(0,1-r.ini/r.inv):null;
+function renderInstructor(){
+  instInit();
+  const back=`<button class="ghost small" data-act="instExit">← Back to the game</button>`;
+  if(INST.canTeach===false) return `<main class="wrap inst">${back}<section class="card" style="padding:20px"><h1 class="inst-h">Instructor dashboard</h1><p class="muted">Only the page's owner and editors can manage classes. If you are a student, go back and use <b>Join a class</b> with the code from your instructor.</p></section></main>`;
+  const C=INST.sel&&INST.classes.find(c=>c.code===INST.sel);
+  return `<main class="wrap inst">
+    <div class="inst-top">${back}<span class="muted" style="font-size:.8rem">${INST.kind==='db'?'Classes and results are saved with this page. Only you and editors can see them.':'Saved in this browser only.'}</span></div>
+    ${INST.msg?`<div class="flag warn" role="status">${esc(INST.msg)}</div>`:''}
+    ${C?renderClass(C):renderClassList()}
+  </main>`;
+}
+function renderClassList(){
+  const F=INST.form;
+  return `<h1 class="inst-h">Instructor dashboard</h1>
+    <p class="lede" style="margin-top:0">Create a class to get a class code. Students enter it to play with your settings, then send you the result code they get at the end. Paste those codes here for the class results and a debrief.</p>
+    <div class="inst-grid">
+      <section class="card setup" aria-label="Create a class"><h2>Create a class</h2>
+        <label class="f" for="clsName">Class name<input id="clsName" value="${esc(F.name)}" maxlength="60" placeholder="e.g. FIN 435, section 2"></label>
+        <div class="sb"><h3>Session</h3>${seg('Session length',Object.entries(MODES).map(([k,m])=>[k,m.label]),F.mode,'instMode')}</div>
+        <div class="sb"><h3>Market</h3>${seg('Market conditions',Object.entries(DIFFS).map(([k,d])=>[k,d.label]),F.diff,'instDiff')}<p class="hint">${DIFFS[F.diff].blurb}</p></div>
+        <label class="f" for="clsThesis">Thesis for every student<select id="clsThesis">${THESES.map(x=>`<option ${F.thesis===x?'selected':''}>${x}</option>`).join('')}</select></label>
+        <div class="sb"><h3>GP commitment</h3>${seg('GP commitment',GP_OPTS.map(x=>[String(x),x?pct(x,0):'None']),String(F.gp),'instGp')}</div>
+        <label class="teachopt" for="clsTeach"><input type="checkbox" id="clsTeach" data-act="instTeach" ${F.teach?'checked':''}> Teaching moments with discussion questions</label>
+        <p class="hint">Everyone in the class plays the same market and the same founders, so results are comparable.</p>
+        <button class="primary cta" data-act="instCreate">Create class</button>
+      </section>
+      <section class="inst-list" aria-label="Your classes"><h2>Your classes</h2>
+        ${INST.classes.length?INST.classes.map(c=>`<button class="card cls-row" data-act="instOpen" data-k="${esc(c.code)}"><b>${esc(c.name||'Untitled class')}</b><span class="num">${esc(c.code)}</span><small>${esc(settingsLine(c))}</small></button>`).join('')
+          :'<p class="muted">No classes yet. Create one to get a class code.</p>'}
+      </section>
+    </div>`;
+}
+function classDebrief(rs){
+  if(rs.length<4) return '<p class="muted">Discussion prompts appear once four or more results are in.</p>';
+  const out=[], split=(f,lab,fmtv)=>{ const xs=rs.filter(r=>f(r)!=null&&r.tv!=null); if(xs.length<4) return; const m=med(xs.map(f)); const hi=xs.filter(r=>f(r)>m), lo=xs.filter(r=>f(r)<=m); if(!hi.length||!lo.length) return;
+    out.push(lab(fmtv(m),fmtX(med(hi.map(r=>r.tv))),fmtX(med(lo.map(r=>r.tv))),hi.length,lo.length)); };
+  split(foShare,(m,a,b)=>`<b>Reserves.</b> Students who put more than ${m} of their invested capital into follow-ons and bridges had a median net TVPI of ${a}, against ${b} for the rest. Did reserving pay, or did it go to companies that were already struggling?`,x=>pct(x,0));
+  split(r=>r.pm,(m,a,b)=>`<b>Price discipline.</b> Students who paid more than ${m} over the first-close price had a median net TVPI of ${a}, against ${b} for those who paid less. When was paying up for speed worth it?`,x=>(x>=0?'+':'')+pct(x,0));
+  split(r=>r.co,(m,a,b)=>`<b>Portfolio size.</b> Students with more than ${m} companies had a median net TVPI of ${a}, against ${b} for smaller portfolios. How does the power law argue for more shots on goal, and what does it cost?`,x=>String(Math.round(x)));
+  const brF=rs.reduce((a,r)=>a+r.br[0],0), brD=rs.reduce((a,r)=>a+r.br[1],0), ofH=rs.reduce((a,r)=>a+r.of[1],0), ofS=rs.reduce((a,r)=>a+r.of[0],0), lost=rs.reduce((a,r)=>a+r.lo,0);
+  out.push(`<b>Hard calls.</b> The class funded ${brF} bridges and declined ${brD}; sold ${ofS} companies when a buyer called and held out on ${ofH}; and lost ${lost} rounds that closed while they were still deciding. Ask a student from each side of these choices to defend it.`);
+  const beat=rs.filter(r=>r.ir!=null&&r.ir>=SP500_10Y).length;
+  out.push(`<b>Was it worth it?</b> ${beat} of ${rs.length} funds beat the S&amp;P 500's ${pct(SP500_10Y,1)} after fees and carry. What would an LP need to believe to invest in venture anyway?`);
+  return `<ol class="prompts">${out.map(x=>`<li>${x}</li>`).join('')}</ol>`;
+}
+function renderClass(C){
+  const rs=INST.results[C.code]||[], K=INST.sort;
+  const cols=[['n','Student'],['f','Fund'],['tv','Net TVPI'],['ir','Net IRR'],['pc','Beats real funds'],['dp','Net DPI'],['co','Companies'],['fo','Follow-on share'],['pm','Paid vs first close'],['lo','Rounds lost'],['brs','Bridges funded / declined'],['ofs','Offers sold / held'],['ls','Lessons']];
+  const val=(r,k)=>k==='pc'?irrPercentile(r.ir):k==='fo'?foShare(r):k==='brs'?r.br[0]:k==='ofs'?r.of[1]:r[k];
+  const sorted=[...rs].sort((a,b)=>{ const x=val(a,K),y=val(b,K); if(typeof x==='string'||typeof y==='string') return String(x||'').localeCompare(String(y||'')); return (y??-1e9)-(x??-1e9); });
+  const tiers=[['Below 5% (bottom quartile)',-1e9,BENCH_IRR[3].irr],['5–11.5% (below median)',BENCH_IRR[3].irr,BENCH_IRR[2].irr],['11.5–18.7% (above median)',BENCH_IRR[2].irr,BENCH_IRR[1].irr],['18.7–28.3% (top quartile)',BENCH_IRR[1].irr,BENCH_IRR[0].irr],['Above 28.3% (top decile)',BENCH_IRR[0].irr,1e9]];
+  const withIr=rs.filter(r=>r.ir!=null), maxN=Math.max(1,...tiers.map(([_,a,b])=>withIr.filter(r=>r.ir>=a&&r.ir<b).length));
+  const instr=`Open the Power Law game link, choose Join a class, and enter class code ${C.code} with your name. Play the full fund. At the end, copy your result code and submit it here.`;
+  return `<div class="inst-classhead"><div><button class="ghost small" data-act="instList">← All classes</button><h1 class="inst-h">${esc(C.name||'Untitled class')}</h1><p class="muted">${esc(settingsLine(C))} · seed ${esc(C.seed)}</p></div>
+      <div class="codebox"><small>Class code</small><b class="num">${esc(C.code)}</b><button class="small" data-act="instCopy" data-k="code">${INST.copied==='code'?'Copied ✓':'Copy code'}</button></div></div>
+    <section class="card inst-sec"><h2>Instructions for students</h2><p class="wquote" id="instrText">${esc(instr)}</p>
+      <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="small" data-act="instCopy" data-k="instr">${INST.copied==='instr'?'Copied ✓':'Copy instructions'}</button></div>
+      <p class="hint">Collect result codes however you like: an LMS assignment, a form or email. Adding <span class="num">#class-${esc(C.code)}</span> to the end of the game's link fills in the class code for students.</p></section>
+    <section class="card inst-sec"><h2>Add student results</h2>
+      <label class="f" for="pasteBox">Paste one or more result codes, one per line<textarea id="pasteBox" rows="4" spellcheck="false" placeholder="PLR1.…">${esc(INST.paste)}</textarea></label>
+      <div class="row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="primary" data-act="instImport">Add results</button>${INST.importMsg?`<span class="hint" role="status">${INST.importMsg}</span>`:''}</div></section>
+    ${rs.length?`<section class="score">
+      <div class="card kpi"><small>Results in</small><b>${rs.length}</b><span>students</span></div>
+      <div class="card kpi"><small>Median net TVPI</small><b>${med(rs.map(r=>r.tv))!=null?fmtX(med(rs.map(r=>r.tv))):'—'}</b><span>after fees and carry</span></div>
+      <div class="card kpi"><small>Median net IRR</small><b>${med(withIr.map(r=>r.ir))!=null?pct(med(withIr.map(r=>r.ir)),1):'—'}</b><span>real median fund: ${pct(BENCH_IRR[2].irr,1)}</span></div>
+      <div class="card kpi"><small>Beat the S&amp;P 500</small><b>${withIr.filter(r=>r.ir>=SP500_10Y).length} of ${rs.length}</b><span>${pct(SP500_10Y,1)} a year over 10 years</span></div>
+      <div class="card kpi"><small>Median companies</small><b>${Math.round(med(rs.map(r=>r.co))||0)}</b><span>median follow-on share ${med(rs.map(foShare))!=null?pct(med(rs.map(foShare)),0):'—'}</span></div>
+    </section>
+    <div class="mk">
+      <section class="card inst-sec"><h2>Net IRR against real funds</h2><div class="bars">${tiers.map(([l,a,b])=>{const n=withIr.filter(r=>r.ir>=a&&r.ir<b).length;return `<div class="barrow"><span>${l}</span><span class="bartrack"><i style="width:${(n/maxN*100).toFixed(1)}%"></i></span><span class="n">${n}</span></div>`;}).join('')}</div>
+        <p class="wsrc">Tiers: ${BENCH_IRR_SRC}</p></section>
+      <section class="card inst-sec"><h2>Discussion prompts</h2>${classDebrief(rs)}</section>
+    </div>
+    <section class="inst-sec"><div class="section-h"><h2>Every student</h2><div class="row" style="display:flex;gap:8px"><button class="small" data-act="instCsv">${INST.copied==='csv'?'Copied ✓':'Export CSV'}</button></div></div>
+      <div class="tablewrap"><table class="rtable"><thead><tr>${cols.map(([k,l])=>`<th class="${['n','f'].includes(k)?'':'n'}"><button class="th ${K===k?'on':''}" data-act="instSort" data-k="${k}">${l}${K===k?' ↓':''}</button></th>`).join('')}<th></th></tr></thead><tbody>
+      ${sorted.map(r=>`<tr><td>${esc(r.n)}</td><td>${esc(r.f)}</td><td class="n">${r.tv!=null?fmtX(r.tv):'—'}</td><td class="n">${r.ir!=null?pct(r.ir,1):'—'}</td><td class="n">${r.ir!=null?'~'+irrPercentile(r.ir)+'%':'—'}</td><td class="n">${r.dp!=null?fmtX(r.dp):'—'}</td><td class="n">${r.co}</td><td class="n">${foShare(r)!=null?pct(foShare(r),0):'—'}</td><td class="n">${r.pm!=null?(r.pm>=0?'+':'')+pct(r.pm,0):'—'}</td><td class="n">${r.lo}</td><td class="n">${r.br[0]} / ${r.br[1]}</td><td class="n">${r.of[0]} / ${r.of[1]}</td><td class="n">${r.ls}</td><td><button class="ghost small" data-act="instDel" data-k="${esc(r._id)}" aria-label="Remove ${esc(r.n)}">Remove</button></td></tr>`).join('')}
+      </tbody></table></div></section>`
+    :'<p class="muted">No results yet. Paste result codes above as students finish.</p>'}`;
+}
+function classCsv(C){
+  const rs=INST.results[C.code]||[], q=v=>{ const s=v==null?'':String(v); return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; };
+  const head=['student','fund','net_tvpi','net_irr','net_dpi','gross_moic','gross_irr','companies','exits','shutdowns','invested','first_checks','follow_on_share','price_vs_first_close','rounds_lost','negotiated_caps','calls_used','prorata_taken','prorata_passed','bridges_funded','bridges_declined','offers_sold','offers_held','founder_rep','lessons','achievements','top_company_share','carry','minutes'];
+  const rows=rs.map(r=>[r.n,r.f,r.tv,r.ir,r.dp,r.mo,r.gi,r.co,r.ex,r.dd,r.inv,r.ini,foShare(r),r.pm,r.lo,r.ng,r.ca,r.pr[0],r.pr[1],r.br[0],r.br[1],r.of[0],r.of[1],r.rp,r.ls,r.bd,r.ts,r.cy,r.mi]);
+  return [head,...rows].map(r=>r.map(q).join(',')).join('\n');
+}
+async function copyText(t,flag,target){ try{ await navigator.clipboard.writeText(t); target.copied=flag; }catch(e){ target.copied=''; const ta=document.getElementById('codeBox')||document.getElementById('instrText'); if(ta&&ta.select) ta.select(); } render(); }
+
+Object.assign(ACT,{
+  openInst:()=>{ START.view='inst'; window.scrollTo(0,0); },
+  instExit:()=>{ START.view=null; window.scrollTo(0,0); },
+  instList:()=>{ INST.sel=null; INST.msg=''; INST.importMsg=''; },
+  instMode:d=>{ INST.form.mode=d.k; }, instDiff:d=>{ INST.form.diff=d.k; }, instGp:d=>{ INST.form.gp=+d.k; }, instTeach:()=>{ INST.form.teach=!INST.form.teach; },
+  instCreate:()=>{ const F=INST.form, seed=randomSeed(), c={...F,name:(F.name||'').trim()||'Untitled class',seed,createdAt:Date.now()}; c.code=classCodeFor(c);
+    instSaveClass(c).then(()=>{ INST.classes.unshift(c); INST.sel=c.code; INST.results[c.code]=[]; INST.form.name=''; INST.msg=''; render(); })
+      .catch(()=>{ INST.msg='The class could not be saved. Check that you are signed in as the page owner, then try again.'; render(); }); },
+  instOpen:d=>{ INST.sel=d.k; INST.msg=''; INST.importMsg=''; INST.copied=''; instLoadResults(d.k).then(render); },
+  instSort:d=>{ INST.sort=d.k; },
+  instImport:()=>{ const C=INST.classes.find(c=>c.code===INST.sel); if(!C) return; const lines=INST.paste.split(/\s+/).filter(Boolean);
+    let ok=0,dup=0; const bad=[]; const have=new Set((INST.results[C.code]||[]).map(r=>r._id)); const todo=[];
+    lines.forEach((ln,i)=>{ const p=parseResultCode(ln); if(p.err){ bad.push(`code ${i+1}: ${p.err}`); return; } if(p.r.c!==C.code){ bad.push(`${esc(p.r.n)}: played class ${esc(p.r.c||'none')}, not this one`); return; } if(have.has(p.id)) dup++; todo.push(p); });
+    (async()=>{ for(const p of todo){ try{ await instSaveResult(C.code,p.id,{...p.r,importedAt:Date.now()}); ok++; }catch(e){ bad.push(`${esc(p.r.n)}: could not be saved`); } }
+      await instLoadResults(C.code); INST.paste=bad.length?INST.paste:'';
+      INST.importMsg=`${ok} result${ok===1?'':'s'} added${dup?` (${dup} already here, updated)`:''}.${bad.length?' Not added: '+bad.join('; ')+'.':''}`; render(); })(); },
+  instDel:d=>{ const C=INST.sel; instDeleteResult(C,d.k).then(()=>instLoadResults(C)).then(render).catch(()=>{ INST.msg='That result could not be removed. Try again.'; render(); }); },
+  instCopy:d=>{ const C=INST.classes.find(c=>c.code===INST.sel); if(!C) return; copyText(d.k==='code'?C.code:document.getElementById('instrText').textContent,d.k,INST); },
+  instCsv:async()=>{ const C=INST.classes.find(c=>c.code===INST.sel); if(!C) return; const csv=classCsv(C), name=(C.name||'class').replace(/[^\w-]+/g,'_')+'_results.csv';
+    try{ const dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null; if(dl){ await dl.save({filename:name,data:csv}); return; } }catch(e){}
+    copyText(csv,'csv',INST); },
+  // student side
+  joinClass:()=>{ const c=parseClassCode(START.joinCode); const nm=(START.studentName||'').trim();
+    if(!c){ START.joinMsg='That class code is not valid. Check it with your instructor; the last letter is a check letter, so one typo makes it fail.'; return; }
+    if(!nm){ START.joinMsg='Enter your name so your instructor can match your result.'; return; }
+    START.cls=c; START.joinMsg=''; Object.assign(START,{seed:c.seed,mode:c.mode,diff:c.diff,thesis:c.thesis,gp:c.gp,teach:c.teach}); },
+  leaveClass:()=>{ START.cls=null; START.seed=randomSeed(); },
+  copyResult:()=>{ copyText(resultCode(),'res',G); },
+});
+document.addEventListener('input',e=>{
+  if(e.target.id==='clsName') INST.form.name=e.target.value;
+  if(e.target.id==='pasteBox') INST.paste=e.target.value;
+  if(e.target.id==='joinCode') START.joinCode=e.target.value;
+  if(e.target.id==='studentName') START.studentName=e.target.value;
+});
+document.addEventListener('change',e=>{ if(e.target.id==='clsThesis') INST.form.thesis=e.target.value; });
+
+// A link ending in #class-CODE fills in a class code; #ch-CODE-SCORE also shows a friend's score to beat.
+(function readHash(){
+  try{
+    const h=location.hash.slice(1); let m;
+    if((m=h.match(/^class-([0-9A-Za-z-]+)$/))) START.joinCode=m[1];
+    else if((m=h.match(/^ch-(\d{3,9}-[A-Za-z0-9]{6})-(\d{1,6})$/))){ START.joinCode=m[1]; const beat=+m[2]/100; if(beat>0&&beat<1000) START.challenge={beat,from:'A friend'}; }
   }catch(e){}
 })();
 render();
