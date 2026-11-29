@@ -29,6 +29,7 @@ python3 -m http.server 8000
 - **Price moves.** With no lead you can propose a lower cap; cold rounds can be left open and may come back cheaper next quarter, or fill without you.
 - **Relationships.** Four fictional co-investor funds and a founder reputation score. Close relationships hold your allocation at the first-close cap in hot rounds, bring referred deals, and help portfolio companies raise.
 - **Board decisions.** Pro-rata, bridges and acquisition offers (sell or hold out).
+- **Team hours.** Each quarter the team (solo GP 8h, two partners 12h, partners and an analyst 16h) shares one time budget across diligence, update calls and founder support. Questions cost 1–3 hours by depth, and a call's hours also run the round's clock (about a week per 2.5 hours). An update call (2h) before a follow-on, bridge or sale shows the company's fundamentals and, for a bridge, its recovery odds.
 
 ## Teaching layer
 
@@ -59,6 +60,7 @@ node tools/calibrate.js index.html 300
 
 - `index.html` — the whole game (markup, styles and script in one file)
 - `tools/calibrate.js` — batch simulator that measures outcomes against the benchmarks
+- `tools/session-length.js` — counts what a class session contains and estimates playing time from per-action assumptions
 
 ## Live version
 

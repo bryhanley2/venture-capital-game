@@ -512,6 +512,7 @@ button.big{padding:.8rem 1.3rem;font-size:1rem;display:inline-flex;gap:10px;alig
   .hbar{width:56px}
   .hud-id{grid-template-columns:auto auto;column-gap:8px;align-items:baseline}
   .hud-phase{display:none}
+  .hud .pips{display:none}
 }
 .mfoot{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 
@@ -589,6 +590,11 @@ details summary{cursor:pointer;font-weight:600}
 .dsec dl div[title]{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .dsec dl .def-pop{display:block;font-size:.82rem;line-height:1.45;color:var(--ink);background:var(--accent-soft);border-left:3px solid var(--accent);border-radius:0 5px 5px 0;padding:6px 10px;margin:2px 0 4px}
 .dsec dl div.def-open dt{color:var(--accent)}
+/* ---- Team hours ---- */
+.qgroup{display:grid;gap:6px}
+.qg-h{font-size:.8rem;font-weight:600;color:var(--muted)}
+.q .qh{margin-left:8px;font-size:.72rem;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:3px;padding:0 4px}
+.updnote{font-size:.86rem;background:var(--accent-soft);border-left:3px solid var(--accent);border-radius:0 5px 5px 0;padding:6px 10px}
 /* ---- Classroom ---- */
 .joinbox{border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:var(--paper)}
 .joinbox summary{cursor:pointer;font-weight:600;font-size:.9rem}
@@ -747,11 +753,11 @@ const TRANS = {
 };
 const DIFFS = {
   easy:  {label:'Bull market', rate:1.5,  calls:24, hours:12, down:0.5, start:'boom',
-          blurb:'Cheap money, open exit windows, rare downturns. 24 diligence calls, 12 partner hours a quarter.'},
+          blurb:'Cheap money, open exit windows, rare downturns.'},
   normal:{label:'Full cycle',  rate:3.0,  calls:18, hours:10, down:1.0, start:'normal',
-          blurb:'Rates drift, a correction is likely at some point. 18 diligence calls, 10 partner hours a quarter.'},
+          blurb:'Rates drift, and a correction is likely at some point.'},
   hard:  {label:'Rate shock',  rate:0.25, calls:14, hours:8,  down:1.3, start:'boom', shock:true,
-          blurb:'Start at the top of a frothy market, then rates climb fast for two years. 14 calls, 8 hours a quarter.'},
+          blurb:'Start at the top of a frothy market, then rates climb fast for two years.'},
 };
 
 // Startup pool: what each company does, its business model and its gross-margin range.
@@ -1007,6 +1013,18 @@ const QUESTIONS = [
 ];
 const QTEXT = Object.fromEntries(QUESTIONS);
 const QPERCALL = 3;
+// Team time. Each quarter the team has a fixed number of hours for diligence, follow-on
+// reviews and founder support. Questions cost time by depth, and a call's hours also run
+// the round's clock: roughly one week of calendar time per 2.5 hours of work.
+const TEAMS = {
+  solo:{label:'Solo GP',hours:8,blurb:'Just you: 8 hours a quarter for diligence, follow-on reviews and founder support.'},
+  duo:{label:'Two partners',hours:12,blurb:'Two partners: 12 hours a quarter for diligence, follow-on reviews and founder support.'},
+  platform:{label:'Partners and an analyst',hours:16,blurb:'Two partners and an analyst: 16 hours a quarter for diligence, follow-on reviews and founder support.'},
+};
+const QCOST = {burn:1,arr:1,growth:1,cash:1,interest:1,gm:1,lois:2,cap:2,nrr:2,conc:2,refs:3,tech:3,market:3};
+const UPDATE_HOURS = 2;
+const callWeeks = h => Math.max(1,Math.min(4,Math.round(h/2.5)));
+const callHours = keys => keys.reduce((a,k)=>a+(QCOST[k]||1),0);
 
 // Co-investor network. Fictional funds; each leads certain stages and can refer deals.
 // thr: relationship needed before they share deals; boost: how much better their referrals are.
@@ -1055,8 +1073,9 @@ function newGame(o){
     gpPct, gpCommit, gpKept:GP_WEALTH-gpCommit, investable, gpShare:gpCommit/investable,
     lp:{called:0, fees:0, dist:0}, gp:{called:0, dist:0, carry:0}, lpFlows:[], hist:[],
     mode:MODES[o.mode]?o.mode:'class', teach:o.teach!==false, lessonsSeen:[], lessonQ:[],
-    classCode:o.classCode||null, student:o.student||'', stats:{prorata:[0,0],bridge:[0,0],offer:[0,0]},
-    q:0, cash:investable, calls:Math.round(D.calls*MODE.callMult), hours:D.hours,
+    classCode:o.classCode||null, student:o.student||'', stats:{prorata:[0,0],bridge:[0,0],offer:[0,0],updates:0},
+    team:TEAMS[o.team]?o.team:'duo', teamHours:(TEAMS[o.team]||TEAMS.duo).hours, callsMade:0, diligenceHours:0,
+    q:0, cash:investable, hours:(TEAMS[o.team]||TEAMS.duo).hours,
     rate:D.rate, regime:D.start, rateHist:[D.rate], regimeHist:[D.start], shocks:[],
     marketRng:mulberry32(hashStr(o.seed+'|market')), dealRng:mulberry32(hashStr(o.seed+'|deals')), refRng:mulberry32(hashStr(o.seed+'|refs')),
     rel:Object.fromEntries(FUNDS.map(f=>[f.id,f.start])), rep:50, coffee:{}, relLog:[],
@@ -1317,10 +1336,10 @@ function answer(c,key){
   return {key,q:QTEXT[key],quote,fact,flag,level};
 }
 function runCall(cid,keys){
-  const c=byId(cid); if(!c||G.calls<=0) return null;
+  const c=byId(cid); const hrs=callHours(keys.slice(0,QPERCALL)); if(!c||!keys.length||G.hours<hrs) return null;
   if(roundClosed(c)) return null;
-  G.calls--; c.calls++;
-  const capBefore=capNow(c); c.week+=WEEKS_PER_CALL; c.lastMove={from:capBefore,to:capNow(c)};
+  G.hours-=hrs; G.callsMade++; G.diligenceHours+=hrs; c.calls++;
+  const capBefore=capNow(c); c.week+=callWeeks(hrs); c.lastMove={from:capBefore,to:capNow(c)};
   if(c.lastMove.to>c.lastMove.from) teach('clock',{name:c.name,from:capBefore,to:c.lastMove.to});
   const lines=keys.slice(0,QPERCALL).map(k=>answer(c,k));
   c.transcript.push(...lines);
@@ -1328,6 +1347,10 @@ function runCall(cid,keys){
   closeIfDone(c,'while you were doing diligence');
   return lines;
 }
+// A follow-on review: two hours with the founder before a board decision. It reveals the
+// company's underlying fundamentals and, for a bridge, its odds of recovery.
+function updateCall(cid){ const c=byId(cid); if(!c||G.hours<UPDATE_HOURS||c.updQ===G.q) return false; G.hours-=UPDATE_HOURS; c.updQ=G.q; G.stats.updates++; return true; }
+const fundamentals=c=>c.s>0.6?'Strong':c.s>0?'Solid':c.s>-0.6?'Mixed':'Weak';
 function burnMultiple(c){
   if(!(c.asked.includes('burn')&&c.asked.includes('arr')&&c.asked.includes('growth'))) return null;
   const M=c.metrics; const netNew=M.arr*M.growth/(100+M.growth); if(netNew<=0) return Infinity;
@@ -1544,7 +1567,7 @@ function endQuarter(reset=true){
   snapshot();
   if(G.q>=TOTAL_QS){ finish(); return; }
   chargeFee();
-  G.hours=G.D.hours; G.companies.forEach(c=>c.supDone={}); G.coffee={};
+  G.hours=G.teamHours; G.companies.forEach(c=>c.supDone={}); G.coffee={};
   // Relationships need upkeep: anything above a fund's starting point fades a little each quarter.
   FUNDS.forEach(f=>{ if(G.rel[f.id]>f.start) G.rel[f.id]-=1; });
   if(G.q<INVEST_QS){ genDeals(); requeueWaiting(); }
@@ -1616,7 +1639,7 @@ function pct(x,d=1){return (x*100).toFixed(d)+'%'}
 // ---------------------------------------------------------------------------
 const app=document.getElementById('app');
 const randomSeed=()=>String(Math.floor(10000+Math.random()*89999));
-let START={fund:'Fund I',diff:'normal',mode:'class',teach:true,tutorial:true,thesis:'Generalist',gp:0.01,seed:randomSeed()};
+let START={fund:'Fund I',diff:'normal',team:'duo',mode:'class',teach:true,tutorial:true,thesis:'Generalist',gp:0.01,seed:randomSeed()};
 const esc=s=>String(s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 
 function momentumLabel(c){
@@ -1678,9 +1701,11 @@ ${START.cls?renderClassSetup():renderJoin()+`
         <p class="hint">${M.blurb}</p>
         <label class="teachopt" for="teachChk"><input type="checkbox" id="teachChk" data-act="toggleTeach" ${START.teach?'checked':''}> Teaching moments with discussion questions</label>
         <label class="teachopt" for="tutChk"><input type="checkbox" id="tutChk" data-act="toggleTut" ${START.tutorial?'checked':''}> Start with a short walkthrough of how to play</label></div></div>
-      <div class="step"><span class="sn">2</span><div class="sb"><h3>Market</h3>
+      <div class="step"><span class="sn">2</span><div class="sb"><h3>Market and team</h3>
         ${seg('Market conditions',Object.entries(DIFFS).map(([k,d])=>[k,d.label]),START.diff,'pickDiff')}
-        <p class="hint">${D.blurb}</p></div></div>
+        <p class="hint">${D.blurb}</p>
+        ${seg('Team size',Object.entries(TEAMS).map(([k,t])=>[k,t.label]),START.team,'pickTeam')}
+        <p class="hint">${TEAMS[START.team].blurb}</p></div></div>
       <div class="step"><span class="sn">3</span><div class="sb"><h3>Your fund</h3>
         <div class="setup-grid">
           <label class="f" for="fundName">Fund name<input id="fundName" value="${esc(START.fund)}" maxlength="28"></label>
@@ -1718,13 +1743,11 @@ function pips(n,max,cls){ return `<span class="pips ${cls}">${Array.from({length
 function renderHeader(){
   const L=liveStats(), S=settle(), harvest=G.q>=INVEST_QS;
   const ticks=Array.from({length:TOTAL_QS},(_,i)=>`<i class="${i<G.q?'past':i===G.q?'now':i<INVEST_QS?'inv':''}" title="${qLabel(i)}"></i>`).join('');
-  const maxCalls=Math.round(G.D.calls*MODES[G.mode].callMult);
   return `<header class="bar hud"><div class="wrap hud-in">
       <div class="hud-id"><b>${LOGO()}${esc(G.fundName)}</b><span class="hud-when">Year ${Math.floor(G.q/4)+1} · Q${G.q%4+1}</span><span class="hud-phase ${harvest?'h':''}">${harvest?'Harvest':'Investing'}</span></div>
       <div class="hud-meters">
         <div class="hm hm-cash" data-hud="cash" title="Dry powder: money left to invest"><small>Dry powder</small><span class="hm-row"><span class="hbar"><i style="width:${(G.cash/G.investable*100).toFixed(1)}%"></i></span><b class="num">${fmt$(G.cash)}</b></span></div>
-        <div class="hm" title="Diligence calls left for the whole fund"><small>Calls</small><span class="hm-row"><b class="num">${G.calls}</b><span class="muted small">/ ${maxCalls}</span></span></div>
-        <div class="hm" title="Partner hours left this quarter for founder support and coffee"><small>Hours</small>${pips(G.hours,G.D.hours,'ph')}</div>
+        <div class="hm" title="Team hours left this quarter for diligence, follow-on reviews and founder support"><small>Team hours</small><span class="hm-row">${pips(G.hours,G.teamHours,'ph')}<b class="num small">${G.hours}</b></span></div>
         <div class="hm hm-mkt reg-${G.regime}" title="Market: ${REGIMES[G.regime].label}. Fed funds ${G.rate.toFixed(2)}%"><small>Market</small><span class="hm-row">${weather(G.regime)}<b>${REGIMES[G.regime].label}</b><span class="muted small num">${G.rate.toFixed(2)}%</span></span></div>
         <div class="hm hm-score" data-hud="tvpi" title="Net TVPI to your LPs, after fees and carry"><small>Net TVPI</small><b class="num big">${L.invested?fmtX(S.tvpi):'—'}</b></div>
         <div class="hm" data-hud="rep" title="Founder reputation"><small>Founder rep</small><b class="num">${Math.round(G.rep)}</b></div>
@@ -1872,7 +1895,7 @@ function pitchCard(c,i,n,ghost){
     :c.pitch==='waiting'?`<span class="owned-note">You're waiting to see if the price comes down next quarter.</span><button class="primary" data-act="nextPitch">Next founder</button>`:`
       <button class="act-pass" data-act="passDeal" data-id="${c.id}"><span>Pass</span><kbd>P</kbd></button>
       ${referTarget(c)?`<button class="act-ref" data-act="passDeal" data-id="${c.id}" data-ref="${referTarget(c).id}" title="Pass, and send the deal to ${referTarget(c).name}. Builds the relationship, and more if the company does well."><span>Pass &amp; refer to ${referTarget(c).short}</span><kbd>R</kbd></button>`:''}
-      <button class="act-call" data-act="openCall" data-id="${c.id}" ${G.calls<=0||c.asked.length>=QUESTIONS.length?'disabled':''}><span>Diligence call · ${G.calls} left</span><kbd>D</kbd></button>
+      <button class="act-call" data-act="openCall" data-id="${c.id}" ${G.hours<1||c.asked.length>=QUESTIONS.length?'disabled':''}><span>Diligence call · ${G.hours}h left</span><kbd>D</kbd></button>
       <button class="primary act-inv" data-act="openInvest" data-id="${c.id}" ${G.cash<=0?'disabled':''}><span>Invest</span><kbd>I</kbd></button>`;
   const hot=hotRound(c)&&!c.owned&&!c.pitch&&!roundClosed(c), refBy=c.referredBy==='founder'?`Intro from ${esc(c.referrer)}`:c.referredBy?`Referred by ${FUND_BY[c.referredBy].short}`:'';
   const banner=!hot?'':isExploding(c)
@@ -1910,7 +1933,7 @@ function renderDeals(){
       <p class="lobby-mkt"><span class="reg reg-${G.regime}">${REGIMES[G.regime].label} market</span> · Fed funds ${G.rate.toFixed(2)}%${active.map(x=>` · <span class="chip ${x.mag>0?'chip-good':'chip-bad'}">${x.sector}</span> ${esc(x.text)}`).join('')}</p>
       <div class="lobby-cards">${G.deals.map((id,i)=>{const c=byId(id);return `<div class="lcard ${c.referredBy?'ref':''}" style="--d:${i}"><span class="avatar" aria-hidden="true">${esc(initials(c.founder))}</span><b>${esc(c.name)}</b><small>${c.sector} · ${STAGES[c.stage]}${c.referredBy?` · ${c.referredBy==='founder'?'founder intro':'via '+FUND_BY[c.referredBy].short}`:''}${hotRound(c)?' · hot round':''}</small><span class="num">raising ${fmt$(c.round)}</span></div>`}).join('')}</div>
       <p class="lobby-res">Founder reputation ${Math.round(G.rep)} · ${REP_TIER(G.rep)}</p>
-      <p class="lobby-res">${fmt$(G.cash)} dry powder (${pct(deployed/G.investable,0)} deployed) · ${G.calls} diligence calls left for the fund · ${G.hours} partner hours this quarter</p>
+      <p class="lobby-res">${fmt$(G.cash)} dry powder (${pct(deployed/G.investable,0)} deployed) · ${G.hours} team hours this quarter (${TEAMS[G.team].label.toLowerCase()})</p>
       <div class="row"><button class="primary big" data-act="startPitches">Bring in the first founder <kbd>Enter</kbd></button>
         ${G.pending.length||G.companies.some(c=>c.owned&&c.status==='alive'&&c.crisis)?`<button data-act="tab" data-k="port">Portfolio needs you first</button>`:''}</div>
     </section>`;
@@ -1944,28 +1967,34 @@ function startQuarterUI(){ if(!G||G.over) return; G.stage='intro'; G.pitch=0; G.
 
 function decisionCard(p){
   const c=byId(p.cid); const [ml]=momentumLabel(c);
+  const upd=c.updQ===G.q;
+  const updBtn=upd?'':`<button class="small" data-act="update" data-id="${c.id}" ${G.hours<UPDATE_HOURS?'disabled':''} title="Two hours with the founder before you decide">Update call · ${UPDATE_HOURS}h</button>`;
+  const updNote=upd?`<p class="updnote"><b>Update call:</b> fundamentals look <b>${fundamentals(c).toLowerCase()}</b>; momentum is ${c.m>1.2?'breakout':c.m>0.3?'strong':c.m>-0.4?'steady':c.m>-1.1?'weak':'very weak'}${c.m>c.prevM+0.05?' and improving':c.m<c.prevM-0.05?' and slipping':''}.</p>`:'';
   if(p.type==='offer'){
     const first=c.founder.split(' ')[0];
     return `<article class="card decision offer"><div><p class="eyebrow">Acquisition offer · board vote</p><h3>A buyer wants ${esc(c.name)}</h3></div>
       <p>The offer is <b>${fmt$(p.val)}</b>, ${(p.val/c.post).toFixed(1)}x the last round's ${fmt$(c.post)} post-money. Your stake would return <b>${fmt$(p.x*c.invested)}</b> on ${fmt$(c.invested)} invested (${fmtX(p.x)}). Momentum: ${ml}.</p>
       <p class="muted" style="font-size:.85rem">${p.founderSells?`${esc(first)} wants to take it. Pushing to hold out will cost you with founders, and a team that wanted to sell loses momentum.`:`${esc(first)} thinks there's more to build. Turning a buyer away costs some momentum, but a breakout could be worth far more.`} If you don't vote, the board accepts.</p>
+      ${updNote}
       <div class="row"><button class="primary" data-act="decide" data-p="${p.pid}" data-c="accept">Support the sale · ${fmt$(p.x*c.invested)}</button>
-      <button data-act="decide" data-p="${p.pid}" data-c="decline">Push to hold out</button></div></article>`;
+      <button data-act="decide" data-p="${p.pid}" data-c="decline">Push to hold out</button>${updBtn}</div></article>`;
   }
   if(p.type==='prorata'){
     const full=Math.min(p.amount,G.cash);
     return `<article class="card decision"><div><p class="eyebrow">Pro-rata offer</p><h3>${esc(c.name)} raised a ${STAGES[c.stage]}</h3></div>
       <p>New round of ${fmt$(p.round)} at ${fmt$(c.post)} post, ${p.step>=1?`a ${p.step.toFixed(1)}x step-up`:'<b>a down round</b>'}. Momentum: ${ml}. Your stake was diluted from ${pct(p.ownPre)} to ${pct(c.own)}. Your full pro-rata is ${fmt$(p.amount)} to hold ${pct(p.ownPre)}.</p>
       ${p.ownPre>=0.08?'<p class="muted" style="font-size:.85rem">You are a major holder. Passing will be noticed by other investors.</p>':''}
+      ${updNote}
       <div class="row"><button class="primary" data-act="decide" data-p="${p.pid}" data-c="full" ${full<=0?'disabled':''}>Full pro-rata · ${fmt$(full)}</button>
       <button data-act="decide" data-p="${p.pid}" data-c="half" ${G.cash<=0?'disabled':''}>Half · ${fmt$(Math.min(p.amount/2,G.cash))}</button>
-      <button class="ghost" data-act="decide" data-p="${p.pid}" data-c="pass">Pass</button></div></article>`;
+      <button class="ghost" data-act="decide" data-p="${p.pid}" data-c="pass">Pass</button>${updBtn}</div></article>`;
   }
   return `<article class="card decision bridge"><div><p class="eyebrow">Bridge request</p><h3>${esc(c.name)} could not close its next round</h3></div>
     <p>Insiders are asked for a ${fmt$(p.total)} bridge at the last price to buy about nine months. Your share is ${fmt$(p.amount)}. Without it, the company will most likely shut down or sell for parts. You own ${pct(c.own)} and have ${fmt$(c.invested)} in.</p>
-    ${(()=>{const pOk=sig(CAL.brA+CAL.brM*c.m-CAL.brN*c.bridges);return `<p class="muted" style="font-size:.85rem">Bridge money buys time, not survival. Given its momentum${c.bridges?` and ${c.bridges} earlier bridge${c.bridges>1?'s':''}`:''}, the odds this one leads to a recovery are about <b>${Math.round(pOk*20)*5}%</b>. If it fails, the money is likely gone.</p>`})()}
+    ${(()=>{const pOk=sig(CAL.brA+CAL.brM*c.m-CAL.brN*c.bridges);return upd?`${updNote}<p class="muted" style="font-size:.85rem">From the update call: given its momentum${c.bridges?` and ${c.bridges} earlier bridge${c.bridges>1?'s':''}`:''}, the odds this bridge leads to a recovery are about <b>${Math.round(pOk*20)*5}%</b>. If it fails, the money is likely gone.</p>`
+      :`<p class="muted" style="font-size:.85rem">Bridge money buys time, not survival. An update call (${UPDATE_HOURS} team hours) shows how likely a recovery is before you decide.</p>`})()}
     <div class="row"><button class="primary" data-act="decide" data-p="${p.pid}" data-c="accept" ${G.cash<=0?'disabled':''}>Fund the bridge · ${fmt$(Math.min(p.amount,G.cash))}</button>
-    <button class="ghost danger" data-act="decide" data-p="${p.pid}" data-c="decline">Decline</button></div></article>`;
+    <button class="ghost danger" data-act="decide" data-p="${p.pid}" data-c="decline">Decline</button>${updBtn}</div></article>`;
 }
 
 // Portfolio at a glance: one small tile per company, colored by where it stands.
@@ -2009,7 +2038,7 @@ function renderPortfolio(){
   const done=own.filter(c=>c.status==='exited'||c.status==='dead');
   if(!own.length) return `<div class="card empty"><h3>No investments yet</h3><p>Pick a deal from the deal flow tab. Your portfolio, follow-on offers and founder support live here.</p></div>`;
   return `${portGrid(own)}${G.pending.length?`<section class="decisions"><div class="section-h"><h2>Decisions this quarter</h2><p>If you don't decide by the end of the quarter, you pass on pro-rata, decline bridges and accept acquisition offers.</p></div>${G.pending.map(decisionCard).join('')}</section>`:''}
-    <div class="section-h"><div><h2>Active portfolio</h2><p>${G.hours} of ${G.D.hours} partner hours left this quarter. Support in your thesis sector counts 30% more. Fundraising prep only matters if the company raises soon.</p></div></div>
+    <div class="section-h"><div><h2>Active portfolio</h2><p>${G.hours} of ${G.teamHours} team hours left this quarter, shared with diligence. Support in your thesis sector counts 30% more. Fundraising prep only matters if the company raises soon.</p></div></div>
     <div class="port">${live.length?live.map(portCard).join(''):'<div class="card empty">No active companies.</div>'}</div>
     ${done.length?`<div class="section-h"><h2>Exits and write-offs</h2></div>
     <div class="tablewrap"><table><thead><tr><th>Company</th><th>Outcome</th><th>When</th><th class="n">Invested</th><th class="n">Returned</th><th class="n">Multiple</th></tr></thead><tbody>
@@ -2206,16 +2235,16 @@ function tutSteps(){
   return [
     {t:'Your job', b:`You are the general partner of a new $50M seed fund. Over ten years you pick startups, decide who gets more of your money, and try to return as much as possible to your investors, the limited partners (LPs). You have ${iq} year${iq>1?'s':''} to make new investments; after that you only manage the companies you own.`,
      demo:`<div class="tut-flow"><div><b>Years 1–${iq}</b><span>Invest in new companies</span></div><div><b>Years ${iq+1}–10</b><span>Follow-ons, bridges and exits</span></div><div><b>Year 10</b><span>Results to your LPs</span></div></div>`},
-    {t:'Pitch day', b:`Each quarter, about ${n} founders pitch you one at a time. For each one you can pass, pass and refer the deal to another fund, take a diligence call, or invest. Numbers tagged “deck” come from the founder’s pitch and have not been checked. A diligence call asks up to three questions and verifies what you ask about.`,
-     demo:`<div class="tut-demo"><div class="verdict-bar four"><button tabindex="-1"><span>Pass</span><kbd>P</kbd></button><button tabindex="-1"><span>Pass &amp; refer</span><kbd>R</kbd></button><button tabindex="-1"><span>Diligence call</span><kbd>D</kbd></button><button class="primary" tabindex="-1"><span>Invest</span><kbd>I</kbd></button></div><p class="tut-cap">Revenue (ARR) <b>$587K</b> <span class="tag">deck</span> &nbsp;·&nbsp; Monthly burn <span class="ask">ask</span></p></div>`},
-    {t:'Price and time', b:`Rounds move while you think. Each diligence call takes about two weeks. In a hot round the price (the valuation cap) steps up every two weeks and the round can close without you. Your ownership is your check divided by that price, so paying twice as much means owning half as much. A close relationship with the lead investor holds your place at the first price.`,
+    {t:'Pitch day', b:`Each quarter, about ${n} founders pitch you one at a time. For each one you can pass, pass and refer the deal to another fund, take a diligence call, or invest. Numbers tagged “deck” come from the founder’s pitch and have not been checked. A diligence call asks up to three questions and verifies what you ask about. It costs your team\u2019s time: quick checks take 1 hour, deep dives like references take 3.`,
+     demo:`<div class="tut-demo"><div class="verdict-bar four"><button tabindex="-1"><span>Pass</span><kbd>P</kbd></button><button tabindex="-1"><span>Pass &amp; refer</span><kbd>R</kbd></button><button tabindex="-1"><span>Diligence call</span><kbd>D</kbd></button><button class="primary" tabindex="-1"><span>Invest</span><kbd>I</kbd></button></div><p class="tut-cap">Revenue (ARR) <b>$587K</b> <span class="tag">deck</span> &nbsp;·&nbsp; Monthly burn <span class="ask">ask</span> &nbsp;·&nbsp; References <span class="ask">ask · 3h</span></p></div>`},
+    {t:'Price and time', b:`Rounds move while you think. A diligence call takes one to four weeks of calendar time, depending on how deep you go. In a hot round the price (the valuation cap) steps up every two weeks and the round can close without you. Your ownership is your check divided by that price, so paying twice as much means owning half as much. A close relationship with the lead investor holds your place at the first price.`,
      demo:`<div class="tut-demo"><div class="ladder hot"><div class="lad-bar"><span class="lad-seg" style="left:0;width:16.67%"><b>$10M</b></span><span class="lad-seg" style="left:16.67%;width:16.67%"><b>$14M</b></span><span class="lad-seg" style="left:33.33%;width:16.67%"><b>$20M</b></span><span class="lad-closed" style="left:50%;width:50%">closed</span><i class="lad-now" style="left:1.5%"></i></div><div class="lad-axis"><span>week 0</span><span>12</span></div></div><p class="tut-cap">$1M at a $10M cap buys 10%. At $20M, the same check buys 5%.</p></div>`},
-    {t:'Your portfolio', b:`Once you own a company, decisions come to you. When it raises again you can invest more to keep your stake. When it struggles, insiders are asked for a bridge loan. When a buyer appears, the board votes on the sale. You also get a few partner hours each quarter to help founders through problems.`,
-     demo:`<ul class="tut-list"><li><b>Follow-on</b><span>Keep your ownership as the company grows</span></li><li><b>Bridge</b><span>Buy a struggling company time, with real risk</span></li><li><b>Acquisition offer</b><span>Sell now, or hold out for more</span></li><li><b>Partner hours</b><span>Recruiting, customer intros, board sessions</span></li></ul>`},
+    {t:'Your portfolio', b:`Once you own a company, decisions come to you. When it raises again you can invest more to keep your stake. When it struggles, insiders are asked for a bridge loan. When a buyer appears, the board votes on the sale. Before deciding, an update call (2 team hours) shows how the company is really doing. Your team\u2019s hours each quarter also go to helping founders through problems, so every hour of diligence is an hour you are not supporting your portfolio.`,
+     demo:`<ul class="tut-list"><li><b>Follow-on</b><span>Keep your ownership as the company grows</span></li><li><b>Bridge</b><span>Buy a struggling company time, with real risk</span></li><li><b>Acquisition offer</b><span>Sell now, or hold out for more</span></li><li><b>Team hours</b><span>Diligence, update calls, recruiting, customer intros, board sessions</span></li></ul>`},
     {t:'How you are scored', b:`Most startups fail, so a few winners have to pay for everything else. Your LPs also pay a 2% yearly fee and give you 20% of the profits (carry), so what they receive is less than what your companies earn. Your score is net TVPI: what LPs get back per dollar they put in. At the end, the game compares your fund with real venture funds.`,
      demo:`<div class="tut-demo"><div class="wflow"><div class="wstat"><b>2.4x</b><small>gross multiple</small></div><span>→</span><div class="wstat"><b>−fees</b><small>2% a year</small></div><span>→</span><div class="wstat"><b>−carry</b><small>20% of profit</small></div><span>→</span><div class="wstat"><b>1.8x</b><small>net TVPI to LPs</small></div></div></div>`},
     {t:'Reading the screen', b:`The bar at the top tracks your fund. Tabs below it hold your portfolio, your relationships with other funds, what your LPs see, the market, and your Notebook of lessons and definitions. ${G&&G.teach?'The first time a concept comes up, a short card explains it with your own numbers. ':''}Press End quarter when you are done with a quarter.`,
-     demo:`<table class="glance tut-hud"><tbody><tr><th scope="row">Dry powder</th><td>Money you have left to invest</td></tr><tr><th scope="row">Calls</th><td>Diligence calls left for the whole fund</td></tr><tr><th scope="row">Hours</th><td>Partner hours left this quarter</td></tr><tr><th scope="row">Market</th><td>Boom, normal, correction or recession, plus the interest rate</td></tr><tr><th scope="row">Net TVPI</th><td>Your score so far, after fees and carry</td></tr><tr><th scope="row">Founder rep</th><td>How founders talk about you</td></tr></tbody></table>`},
+     demo:`<table class="glance tut-hud"><tbody><tr><th scope="row">Dry powder</th><td>Money you have left to invest</td></tr><tr><th scope="row">Team hours</th><td>Time left this quarter for diligence, update calls and founder support</td></tr><tr><th scope="row">Market</th><td>Boom, normal, correction or recession, plus the interest rate</td></tr><tr><th scope="row">Net TVPI</th><td>Your score so far, after fees and carry</td></tr><tr><th scope="row">Founder rep</th><td>How founders talk about you</td></tr></tbody></table>`},
   ];
 }
 function renderTutorial(M){
@@ -2269,17 +2298,19 @@ function renderModal(){
   if(M.type==='call'){
     const c=byId(M.cid);
     if(!M.lines){
-      body=`<div class="modal-h"><div><p class="eyebrow">Diligence call · uses 1 of ${G.calls} left</p><h2>${esc(c.founder)}, ${esc(c.name)}</h2></div><button class="ghost small" data-act="close">Cancel</button></div>
-        <p class="muted">Pick up to ${QPERCALL} questions. Grayed ones you've already asked.</p>
-        ${c.terms?(()=>{const after=c.week+WEEKS_PER_CALL, closes=after>=closeWeek(c), capA=capAt(c,after), cur=capNow(c);
-          return closes?`<div class="flag"><b>This call outlasts the round.</b> It takes about two weeks and the round closes at week ${closeWeek(c)}. You won't be able to invest afterwards.</div>`
-            :capA>cur?`<div class="flag warn"><b>The price will move.</b> This call takes about two weeks. By the time you hang up, the cap rises from ${fmt$(cur)} to ${fmt$(capA)}.</div>`
-            :`<p class="muted" style="font-size:.85rem">This call takes about two weeks. The cap stays at ${fmt$(cur)}.</p>`;})():''}
-        <div class="qs">${QUESTIONS.map(([k,t])=>{const asked=c.asked.includes(k),on=M.picked.includes(k);return `<button class="q ${on?'on':''} ${asked?'asked':''}" data-act="pickQ" data-k="${k}" ${asked?'disabled':''} aria-pressed="${on}">${t}</button>`}).join('')}</div>
-        <div class="mfoot"><button class="primary" data-act="runCall" ${M.picked.length?'':'disabled'}>Start the call (${M.picked.length}/${QPERCALL})</button></div>`;
+      const hrs=callHours(M.picked), wk=hrs?callWeeks(hrs):0, left=G.hours-hrs;
+      const grp=[[1,'Quick checks · 1 hour each'],[2,'Deeper questions · 2 hours each'],[3,'Deep dives · 3 hours each']];
+      body=`<div class="modal-h"><div><p class="eyebrow">Diligence call · ${G.hours} team hour${G.hours===1?'':'s'} left this quarter</p><h2>${esc(c.founder)}, ${esc(c.name)}</h2></div><button class="ghost small" data-act="close">Cancel</button></div>
+        <p class="muted">Pick up to ${QPERCALL} questions. Deeper questions tell you more but cost more of your team's time, and every hour on the phone is time the round keeps moving.</p>
+        ${grp.map(([h,l])=>`<div class="qgroup"><p class="qg-h">${l}</p><div class="qs">${QUESTIONS.filter(([k])=>QCOST[k]===h).map(([k,t])=>{const asked=c.asked.includes(k),on=M.picked.includes(k),cant=!on&&(M.picked.length>=QPERCALL||h>left);return `<button class="q ${on?'on':''} ${asked?'asked':''}" data-act="pickQ" data-k="${k}" ${asked||cant?'disabled':''} aria-pressed="${on}">${t}<span class="qh">${h}h</span></button>`}).join('')}</div></div>`).join('')}
+        ${c.terms&&hrs?(()=>{const after=c.week+wk, closes=after>=closeWeek(c), capA=capAt(c,after), cur=capNow(c);
+          return closes?`<div class="flag"><b>This call outlasts the round.</b> ${hrs} hours of work is about ${wk} week${wk>1?'s':''}, and the round closes at week ${closeWeek(c)}. You won't be able to invest afterwards.</div>`
+            :capA>cur?`<div class="flag warn"><b>The price will move.</b> ${hrs} hours of work is about ${wk} week${wk>1?'s':''}. By the time you finish, the cap rises from ${fmt$(cur)} to ${fmt$(capA)}.</div>`
+            :`<p class="muted" style="font-size:.85rem">${hrs} hours of work, about ${wk} week${wk>1?'s':''}. The cap stays at ${fmt$(cur)}.</p>`;})():''}
+        <div class="mfoot"><span class="muted" style="font-size:.85rem;margin-right:auto">${hrs?`${left} hour${left===1?'':'s'} left after this call`:''}</span><button class="primary" data-act="runCall" ${M.picked.length?'':'disabled'}>${hrs?`Start the call · ${hrs}h`:'Pick a question'}</button></div>`;
     } else {
       const mv=c.lastMove, closedNow=c.pitch==='lost';
-      body=`<div class="modal-h"><div><p class="eyebrow">Call notes · ${G.calls} calls left</p><h2>${esc(c.name)}</h2></div></div>
+      body=`<div class="modal-h"><div><p class="eyebrow">Call notes · ${G.hours} team hour${G.hours===1?'':'s'} left this quarter</p><h2>${esc(c.name)}</h2></div></div>
         ${closedNow?`<div class="flag"><b>The round closed while you were on the phone.</b> ${c.lead?FUND_BY[c.lead].name:'Faster funds'} filled it.</div>`:mv&&mv.to>mv.from?`<div class="flag warn"><b>The round moved.</b> While you were on the call, the cap went from ${fmt$(mv.from)} to ${fmt$(mv.to)}.</div>`:''}
         <div class="transcript">${M.lines.map((l,i)=>`<div class="tline"><span class="who">00:${String(4+i*7).padStart(2,'0')} · You</span><span class="you">${esc(l.q)}</span>
           <span class="who">${esc(c.founder.split(' ')[0])}</span><span class="them">“${esc(l.quote)}”</span>
@@ -2603,7 +2634,8 @@ const ACT={
   toggleTut:()=>{START.tutorial=!START.tutorial},
   tab:d=>{G.tab=d.k},
   openCall:d=>{G.modal={type:'call',cid:+d.id,picked:[]}},
-  pickQ:d=>{const p=G.modal.picked,i=p.indexOf(d.k); if(i>=0)p.splice(i,1); else if(p.length<QPERCALL)p.push(d.k);},
+  pickQ:d=>{const p=G.modal.picked,i=p.indexOf(d.k); if(i>=0)p.splice(i,1); else if(p.length<QPERCALL&&callHours([...p,d.k])<=G.hours)p.push(d.k);},
+  update:d=>{ updateCall(+d.id); },
   runCall:()=>{const M=G.modal; M.lines=runCall(M.cid,M.picked)},
   openInvest:d=>{const c=byId(+d.id); const opts=checkOptions(c); G.modal={type:'invest',cid:c.id,choice:Math.max(0,opts.findIndex(o=>o.ok))}},
   pickCheck:d=>{G.modal.choice=+d.i},
@@ -2620,6 +2652,7 @@ const ACT={
   turnGo:()=>{ G.turn=null; G.modal=null; showEvents(); },
   lessonOk:()=>{ G.lessonQ.shift(); G.modal=null; },
   pickMode:d=>{START.mode=d.k},
+  pickTeam:d=>{START.team=d.k},
   toggleTeach:()=>{START.teach=!START.teach},
   startPitches:()=>{ const f=byId(G.deals[0]); if(f&&f.terms) teach('ownership',{name:f.name,cap:f.terms.tr[0].cap}); G.stage='pitch'; G.pitch=Math.max(0,G.deals.findIndex(id=>undecided(byId(id)))); G.fx={t:'enter'}; window.scrollTo(0,0); },
   passDeal:d=>{ const c=byId(+d.id); passDeal(c.id,d.ref); G.toast=reaction(c,d.ref?'refer':'pass',d.ref?FUND_BY[d.ref].name:''); G.fx={t:'pass',id:c.id}; advancePitch(); window.scrollTo(0,0); },
@@ -2635,7 +2668,7 @@ const ACT={
   nativeShare:()=>{ try{ navigator.share({title:'Power Law Fund challenge',text:shareText(),url:shareLink()}).catch(()=>{}); }catch(e){} },
   askRestart:()=>{G.modal={type:'restart'}},
   restart:()=>{ G=null; START.seed=randomSeed(); window.scrollTo(0,0); },
-  replay:()=>{ const o={fund:G.fundName,diff:G.diff,mode:G.mode,teach:G.teach,thesis:G.thesis,gp:G.gpPct,seed:G.seed,classCode:G.classCode,student:G.student}; newGame(o); startQuarterUI(); window.scrollTo(0,0); },
+  replay:()=>{ const o={fund:G.fundName,diff:G.diff,team:G.team,mode:G.mode,teach:G.teach,thesis:G.thesis,gp:G.gpPct,seed:G.seed,classCode:G.classCode,student:G.student}; newGame(o); startQuarterUI(); window.scrollTo(0,0); },
 };
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]'); if(!el) return;
@@ -2671,7 +2704,7 @@ document.addEventListener('keydown',e=>{
   if(c.pitch) return;
   if(k==='p'){ ACT.passDeal({id:c.id}); render(); }
   else if(k==='r'&&!c.pitch&&referTarget(c)){ ACT.passDeal({id:c.id,ref:referTarget(c).id}); render(); }
-  else if(k==='d'&&G.calls>0&&!c.pitch){ ACT.openCall({id:c.id}); render(); }
+  else if(k==='d'&&G.hours>=1&&!c.pitch){ ACT.openCall({id:c.id}); render(); }
   else if(k==='i'&&G.cash>0){ ACT.openInvest({id:c.id}); render(); }
 });
 // ---------------------------------------------------------------------------
@@ -2680,16 +2713,16 @@ document.addEventListener('keydown',e=>{
 // same fund. A result code carries one student's outcome back to the instructor.
 // ---------------------------------------------------------------------------
 const THESES=['Generalist',...SECTORS];
-const MODE_CH={class:'C',full:'F'}, DIFF_CH={easy:'B',normal:'N',hard:'R'};
+const MODE_CH={class:'C',full:'F'}, DIFF_CH={easy:'B',normal:'N',hard:'R'}, TEAM_CH={solo:'1',duo:'2',platform:'3'};
 const CK='ABCDEFGHJKMNPQRSTUVWXYZ';
 const chk=str=>CK[hashStr('pl|'+str)%CK.length];
-function classCodeFor(o){ const body=String(o.seed).replace(/\D/g,'').slice(0,9)+'-'+MODE_CH[o.mode]+DIFF_CH[o.diff]+THESES.indexOf(o.thesis)+GP_OPTS.indexOf(o.gp)+(o.teach?1:0); return body+chk(body); }
+function classCodeFor(o){ const body=String(o.seed).replace(/\D/g,'').slice(0,9)+'-'+MODE_CH[o.mode]+DIFF_CH[o.diff]+THESES.indexOf(o.thesis)+GP_OPTS.indexOf(o.gp)+(o.teach?1:0)+TEAM_CH[o.team||'duo']; return body+chk(body); }
 function parseClassCode(raw){
-  const m=String(raw||'').toUpperCase().replace(/[^0-9A-Z-]/g,'').match(/^(\d{3,9})-([CF])([BNR])([0-6])([0-3])([01])([A-Z])$/);
-  if(!m) return null; const body=`${m[1]}-${m[2]}${m[3]}${m[4]}${m[5]}${m[6]}`; if(chk(body)!==m[7]) return null;
-  return {code:body+m[7],seed:m[1],mode:m[2]==='C'?'class':'full',diff:{B:'easy',N:'normal',R:'hard'}[m[3]],thesis:THESES[+m[4]],gp:GP_OPTS[+m[5]],teach:m[6]==='1'};
+  const m=String(raw||'').toUpperCase().replace(/[^0-9A-Z-]/g,'').match(/^(\d{3,9})-([CF])([BNR])([0-6])([0-3])([01])([123]?)([A-Z])$/);
+  if(!m) return null; const body=`${m[1]}-${m[2]}${m[3]}${m[4]}${m[5]}${m[6]}${m[7]}`; if(chk(body)!==m[8]) return null;
+  return {code:body+m[8],seed:m[1],mode:m[2]==='C'?'class':'full',diff:{B:'easy',N:'normal',R:'hard'}[m[3]],thesis:THESES[+m[4]],gp:GP_OPTS[+m[5]],teach:m[6]==='1',team:{'1':'solo','2':'duo','3':'platform'}[m[7]]||'duo'};
 }
-const settingsLine=o=>`${MODES[o.mode].label} · ${DIFFS[o.diff].label} · ${o.thesis} thesis · GP commitment ${o.gp?pct(o.gp,0):'none'}${o.teach?' · teaching moments on':''}`;
+const settingsLine=o=>`${MODES[o.mode].label} · ${DIFFS[o.diff].label} · ${TEAMS[o.team||'duo'].label} · ${o.thesis} thesis · GP commitment ${o.gp?pct(o.gp,0):'none'}${o.teach?' · teaching moments on':''}`;
 
 // Result codes: base64url JSON plus a checksum that catches typos and casual edits (not tampering-proof).
 function b64e(str){ return btoa(unescape(encodeURIComponent(str))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
@@ -2705,7 +2738,7 @@ function resultPayload(){
     tv:r4(R.tvpi),ir:r4(R.netIrr),dp:r4(R.dpi),mo:r4(R.moic),gi:r4(R.irr),
     co:own.length,ex:own.filter(c=>c.status==='exited').length,dd:own.filter(c=>c.status==='dead').length,
     inv:Math.round(R.invested),ini:Math.round(initial),pm:r4(prem),lo:G.companies.filter(c=>c.pitch==='lost').length,
-    ng:own.filter(c=>c.negCap).length,ca:Math.round(G.D.calls*MODES[G.mode].callMult)-G.calls,
+    ng:own.filter(c=>c.negCap).length,ca:G.callsMade,dh:G.diligenceHours,up:G.stats.updates,tm:G.team,
     pr:G.stats.prorata,br:G.stats.bridge,of:G.stats.offer,rp:Math.round(G.rep),ls:G.lessonsSeen.length,
     bd:(G.badges||[]).length,ts:r4(top/tot),cy:Math.round(R.carry),mi:G.startedAt?Math.round((Date.now()-G.startedAt)/60000):null};
 }
@@ -2717,13 +2750,13 @@ function parseResultCode(raw){
   if(!p||p.v!==1||typeof p.c!=='string') return {err:'the code could not be read'};
   const num=x=>typeof x==='number'&&isFinite(x)?x:null, pair=a=>Array.isArray(a)&&a.length===2?a.map(x=>num(x)||0):[0,0], str=(x,n)=>typeof x==='string'?x.slice(0,n):'';
   return {r:{v:1,c:str(p.c,20),n:str(p.n,40)||'Unnamed student',f:str(p.f,28),s:str(p.s,12),tv:num(p.tv),ir:num(p.ir),dp:num(p.dp),mo:num(p.mo),gi:num(p.gi),
-    co:num(p.co)||0,ex:num(p.ex)||0,dd:num(p.dd)||0,inv:num(p.inv)||0,ini:num(p.ini)||0,pm:num(p.pm),lo:num(p.lo)||0,ng:num(p.ng)||0,ca:num(p.ca)||0,
+    co:num(p.co)||0,ex:num(p.ex)||0,dd:num(p.dd)||0,inv:num(p.inv)||0,ini:num(p.ini)||0,pm:num(p.pm),lo:num(p.lo)||0,ng:num(p.ng)||0,ca:num(p.ca)||0,dh:num(p.dh),up:num(p.up)||0,tm:typeof p.tm==='string'&&TEAMS[p.tm]?p.tm:'',
     pr:pair(p.pr),br:pair(p.br),of:pair(p.of),rp:num(p.rp),ls:num(p.ls)||0,bd:num(p.bd)||0,ts:num(p.ts),cy:num(p.cy)||0,mi:num(p.mi)}, id:m[2]+'-'+hashStr(m[1]).toString(36)};
 }
 
 // Storage for the instructor: the page's shared database when this view has it (owner and
 // editors only, by the page's access rules), otherwise this browser's local storage.
-const INST={ready:false,kind:'local',db:null,canTeach:null,classes:[],sel:null,results:{},paste:'',form:{name:'',mode:'class',diff:'normal',thesis:'Generalist',gp:0.01,teach:true},msg:'',sort:'tv',copied:''};
+const INST={ready:false,kind:'local',db:null,canTeach:null,classes:[],sel:null,results:{},paste:'',form:{name:'',mode:'class',diff:'normal',team:'duo',thesis:'Generalist',gp:0.01,teach:true},msg:'',sort:'tv',copied:''};
 const LKEY='pl-instructor-v1';
 const lread=()=>{ try{ return JSON.parse(localStorage.getItem(LKEY)||'{}'); }catch(e){ return {}; } };
 const lwrite=o=>{ try{ localStorage.setItem(LKEY,JSON.stringify(o)); return true; }catch(e){ return false; } };
@@ -2788,6 +2821,7 @@ function renderClassList(){
         <label class="f" for="clsName">Class name<input id="clsName" value="${esc(F.name)}" maxlength="60" placeholder="e.g. FIN 435, section 2"></label>
         <div class="sb"><h3>Session</h3>${seg('Session length',Object.entries(MODES).map(([k,m])=>[k,m.label]),F.mode,'instMode')}</div>
         <div class="sb"><h3>Market</h3>${seg('Market conditions',Object.entries(DIFFS).map(([k,d])=>[k,d.label]),F.diff,'instDiff')}<p class="hint">${DIFFS[F.diff].blurb}</p></div>
+        <div class="sb"><h3>Team size</h3>${seg('Team size',Object.entries(TEAMS).map(([k,t])=>[k,t.label]),F.team,'instTeam')}<p class="hint">${TEAMS[F.team].blurb} Smaller teams make diligence a harder trade-off.</p></div>
         <label class="f" for="clsThesis">Thesis for every student<select id="clsThesis">${THESES.map(x=>`<option ${F.thesis===x?'selected':''}>${x}</option>`).join('')}</select></label>
         <div class="sb"><h3>GP commitment</h3>${seg('GP commitment',GP_OPTS.map(x=>[String(x),x?pct(x,0):'None']),String(F.gp),'instGp')}</div>
         <label class="teachopt" for="clsTeach"><input type="checkbox" id="clsTeach" data-act="instTeach" ${F.teach?'checked':''}> Teaching moments with discussion questions</label>
@@ -2834,6 +2868,7 @@ function renderClass(C){
       <div class="card kpi"><small>Median net TVPI</small><b>${med(rs.map(r=>r.tv))!=null?fmtX(med(rs.map(r=>r.tv))):'—'}</b><span>after fees and carry</span></div>
       <div class="card kpi"><small>Median net IRR</small><b>${med(withIr.map(r=>r.ir))!=null?pct(med(withIr.map(r=>r.ir)),1):'—'}</b><span>real median fund: ${pct(BENCH_IRR[2].irr,1)}</span></div>
       <div class="card kpi"><small>Beat the S&amp;P 500</small><b>${withIr.filter(r=>r.ir>=SP500_10Y).length} of ${rs.length}</b><span>${pct(SP500_10Y,1)} a year over 10 years</span></div>
+      <div class="card kpi"><small>Median time played</small><b>${med(rs.map(r=>r.mi))!=null?Math.round(med(rs.map(r=>r.mi)))+' min':'—'}</b><span>${med(rs.map(r=>r.ca))!=null?'median '+Math.round(med(rs.map(r=>r.ca)))+' diligence calls':''}</span></div>
       <div class="card kpi"><small>Median companies</small><b>${Math.round(med(rs.map(r=>r.co))||0)}</b><span>median follow-on share ${med(rs.map(foShare))!=null?pct(med(rs.map(foShare)),0):'—'}</span></div>
     </section>
     <div class="mk">
@@ -2849,8 +2884,8 @@ function renderClass(C){
 }
 function classCsv(C){
   const rs=INST.results[C.code]||[], q=v=>{ const s=v==null?'':String(v); return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; };
-  const head=['student','fund','net_tvpi','net_irr','net_dpi','gross_moic','gross_irr','companies','exits','shutdowns','invested','first_checks','follow_on_share','price_vs_first_close','rounds_lost','negotiated_caps','calls_used','prorata_taken','prorata_passed','bridges_funded','bridges_declined','offers_sold','offers_held','founder_rep','lessons','achievements','top_company_share','carry','minutes'];
-  const rows=rs.map(r=>[r.n,r.f,r.tv,r.ir,r.dp,r.mo,r.gi,r.co,r.ex,r.dd,r.inv,r.ini,foShare(r),r.pm,r.lo,r.ng,r.ca,r.pr[0],r.pr[1],r.br[0],r.br[1],r.of[0],r.of[1],r.rp,r.ls,r.bd,r.ts,r.cy,r.mi]);
+  const head=['student','fund','net_tvpi','net_irr','net_dpi','gross_moic','gross_irr','companies','exits','shutdowns','invested','first_checks','follow_on_share','price_vs_first_close','rounds_lost','negotiated_caps','diligence_calls','diligence_hours','update_calls','prorata_taken','prorata_passed','bridges_funded','bridges_declined','offers_sold','offers_held','founder_rep','lessons','achievements','top_company_share','carry','minutes'];
+  const rows=rs.map(r=>[r.n,r.f,r.tv,r.ir,r.dp,r.mo,r.gi,r.co,r.ex,r.dd,r.inv,r.ini,foShare(r),r.pm,r.lo,r.ng,r.ca,r.dh,r.up,r.pr[0],r.pr[1],r.br[0],r.br[1],r.of[0],r.of[1],r.rp,r.ls,r.bd,r.ts,r.cy,r.mi]);
   return [head,...rows].map(r=>r.map(q).join(',')).join('\n');
 }
 async function copyText(t,flag,target){ try{ await navigator.clipboard.writeText(t); target.copied=flag; }catch(e){ target.copied=''; const ta=document.getElementById('codeBox')||document.getElementById('instrText'); if(ta&&ta.select) ta.select(); } render(); }
@@ -2859,7 +2894,7 @@ Object.assign(ACT,{
   openInst:()=>{ START.view='inst'; window.scrollTo(0,0); },
   instExit:()=>{ START.view=null; window.scrollTo(0,0); },
   instList:()=>{ INST.sel=null; INST.msg=''; INST.importMsg=''; },
-  instMode:d=>{ INST.form.mode=d.k; }, instDiff:d=>{ INST.form.diff=d.k; }, instGp:d=>{ INST.form.gp=+d.k; }, instTeach:()=>{ INST.form.teach=!INST.form.teach; },
+  instMode:d=>{ INST.form.mode=d.k; }, instTeam:d=>{ INST.form.team=d.k; }, instDiff:d=>{ INST.form.diff=d.k; }, instGp:d=>{ INST.form.gp=+d.k; }, instTeach:()=>{ INST.form.teach=!INST.form.teach; },
   instCreate:()=>{ const F=INST.form, seed=randomSeed(), c={...F,name:(F.name||'').trim()||'Untitled class',seed,createdAt:Date.now()}; c.code=classCodeFor(c);
     instSaveClass(c).then(()=>{ INST.classes.unshift(c); INST.sel=c.code; INST.results[c.code]=[]; INST.form.name=''; INST.msg=''; render(); })
       .catch(()=>{ INST.msg='The class could not be saved. Check that you are signed in as the page owner, then try again.'; render(); }); },
@@ -2880,7 +2915,7 @@ Object.assign(ACT,{
   joinClass:()=>{ const c=parseClassCode(START.joinCode); const nm=(START.studentName||'').trim();
     if(!c){ START.joinMsg='That class code is not valid. Check it with your instructor; the last letter is a check letter, so one typo makes it fail.'; return; }
     if(!nm){ START.joinMsg='Enter your name so your instructor can match your result.'; return; }
-    START.cls=c; START.joinMsg=''; Object.assign(START,{seed:c.seed,mode:c.mode,diff:c.diff,thesis:c.thesis,gp:c.gp,teach:c.teach}); },
+    START.cls=c; START.joinMsg=''; Object.assign(START,{seed:c.seed,mode:c.mode,diff:c.diff,thesis:c.thesis,gp:c.gp,teach:c.teach,team:c.team}); },
   leaveClass:()=>{ START.cls=null; START.seed=randomSeed(); },
   copyResult:()=>{ copyText(resultCode(),'res',G); },
 });
@@ -2897,7 +2932,7 @@ document.addEventListener('change',e=>{ if(e.target.id==='clsThesis') INST.form.
   try{
     const h=location.hash.slice(1); let m;
     if((m=h.match(/^class-([0-9A-Za-z-]+)$/))) START.joinCode=m[1];
-    else if((m=h.match(/^ch-(\d{3,9}-[A-Za-z0-9]{6})-(\d{1,6})$/))){ START.joinCode=m[1]; const beat=+m[2]/100; if(beat>0&&beat<1000) START.challenge={beat,from:'A friend'}; }
+    else if((m=h.match(/^ch-(\d{3,9}-[A-Za-z0-9]{6,7})-(\d{1,6})$/))){ START.joinCode=m[1]; const beat=+m[2]/100; if(beat>0&&beat<1000) START.challenge={beat,from:'A friend'}; }
   }catch(e){}
 })();
 render();
