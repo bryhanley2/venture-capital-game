@@ -607,6 +607,11 @@ details summary{cursor:pointer;font-weight:600}
   .rvt tr{display:grid;gap:6px;padding:12px;border-top:1px solid var(--line)}
   .rvt td{border:0;padding:0}
 }
+/* ---- Saved game ---- */
+.resume{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:16px 18px;border-color:var(--accent);background:var(--accent-soft)}
+.resume h2{font-size:1.15rem;font-weight:650;margin:2px 0}
+.resume p{font-size:.9rem}
+.resume .row{display:flex;gap:8px}
 /* ---- Classroom ---- */
 .joinbox{border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:var(--paper)}
 .joinbox summary{cursor:pointer;font-weight:600;font-size:.9rem}
@@ -1068,7 +1073,7 @@ const CAL = {
 // Random numbers. Separate seeded streams keep the market, the deal flow and
 // each company's fate identical for everyone who plays the same seed.
 // ---------------------------------------------------------------------------
-function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function mulberry32(a){const f=function(){a|=0;a=a+0x6D2B79F5|0;f.s=a;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};f.s=a|0;return f}
 function hashStr(s){let h=1779033703^s.length;for(let i=0;i<s.length;i++){h=Math.imul(h^s.charCodeAt(i),3432918353);h=h<<13|h>>>19}h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);return(h^h>>>16)>>>0}
 function gauss(r){const u=Math.max(r(),1e-9),v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -1715,7 +1720,7 @@ function seg(name,opts,cur,act){
 }
 function renderStart(){
   const M=MODES[START.mode], D=DIFFS[START.diff];
-  return `<main class="wrap start">
+  return `<main class="wrap start">${renderResume()}
     <section class="hero">
       <div class="lockup">${LOGO('xl')}<span>Power Law</span></div>
       <h1 class="hero-h">A venture capital fund simulation for finance courses</h1>
@@ -2646,7 +2651,7 @@ function renderEnd(){
 function render(){
   if(!G){ app.innerHTML=START.view==='inst'?renderInstructor():renderStart(); return; }
   if(!G.over&&!G.modal&&G.lessonQ&&G.lessonQ.length){ const L=G.lessonQ[0], C=LESSONS[L.key](L.d); G.lessonLog=G.lessonLog||{}; G.lessonLog[L.key]={t:C.t,b:C.b,qq:C.q,q:L.q,f:C.f}; G.modal={type:'lesson'}; }
-  if(G.over){ app.innerHTML=renderEnd()+renderModal(); return; }
+  if(G.over){ app.innerHTML=renderEnd()+renderModal(); if(typeof queueSave==='function') queueSave(); return; }
   const nOwn=G.companies.filter(c=>c.owned&&(c.status==='alive'||c.status==='bridge')).length;
   const alerts=G.pending.length+G.companies.filter(c=>c.owned&&c.status==='alive'&&c.crisis).length;
   const tabs=[['deals',G.q<INVEST_QS?'Pitch day':'Deal flow',G.q<INVEST_QS?waitingFounders():0,false],['port','Portfolio',alerts||nOwn,alerts>0],['net','Network',0,false],['fund','LP view',0,false],['market','Market',0,false],['log','Notebook',G.lessonQ?0:0,false]];
@@ -2657,6 +2662,7 @@ function render(){
     ${views[G.tab]()}</main>`+renderModal();
   G.fx=null; G.toast=null;
   hudDeltas();
+  if(typeof queueSave==='function') queueSave();
 }
 
 function waitingFounders(){ return G.q<INVEST_QS?G.deals.filter(id=>undecided(byId(id))).length:0; }
@@ -2731,7 +2737,7 @@ const ACT={
   copyShare:()=>{ const t=shareText()+' (Or add '+shareLink()+' to the end of the game link.)'; try{ navigator.clipboard.writeText(t).then(()=>{G.modal.copied=true;render();},()=>prompt('Copy this challenge:',t)); }catch(e){ prompt('Copy this challenge:',t); } },
   nativeShare:()=>{ try{ navigator.share({title:'Power Law Fund challenge',text:shareText(),url:shareLink()}).catch(()=>{}); }catch(e){} },
   askRestart:()=>{G.modal={type:'restart'}},
-  restart:()=>{ G=null; START.seed=randomSeed(); window.scrollTo(0,0); },
+  restart:()=>{ G=null; clearSave(); START.hideResume=true; START.seed=randomSeed(); window.scrollTo(0,0); },
   replay:()=>{ const o={fund:G.fundName,diff:G.diff,team:G.team,mode:G.mode,teachMode:G.teachMode,review:G.review,thesis:G.thesis,gp:G.gpPct,seed:G.seed,classCode:G.classCode,student:G.student}; newGame(o); startQuarterUI(); window.scrollTo(0,0); },
 };
 document.addEventListener('click',e=>{
@@ -3000,6 +3006,46 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{ if(e.target.id==='clsThesis') INST.form.thesis=e.target.value; });
 
+
+// ---------------------------------------------------------------------------
+// Autosave. The game saves to this browser after every action and when the tab is
+// hidden, so a refresh, a closed tab or a locked phone never loses a fund. Random
+// streams save their exact position, so a resumed game plays out identically.
+// ---------------------------------------------------------------------------
+const SAVE_KEY='pl-save-v1';
+function serializeGame(){
+  return JSON.stringify(G,(k,v)=>{ if(typeof v==='function') return {__rng:v.s}; if(v===Infinity) return {__inf:1}; if(k==='D'||k==='fx'||k==='toast'||k==='hudPrev') return undefined; return v; });
+}
+function restoreGame(str){
+  const o=JSON.parse(str,(k,v)=>{ if(v&&typeof v==='object'){ if('__rng' in v) return mulberry32(v.__rng); if('__inf' in v) return Infinity; } return v; });
+  const M=MODES[o.mode]||MODES.class; INVEST_QS=M.invest; DEALS_PER_Q=M.deals; o.D=DIFFS[o.diff];
+  delete o.teach;
+  Object.defineProperty(o,'teach',{get(){ return this.teachMode!=='off'; },set(v){ this.teachMode=v?(this.teachMode==='off'?'play':this.teachMode):'off'; },enumerable:true,configurable:true});
+  return o;
+}
+function saveGame(){
+  if(!G) return;
+  try{ localStorage.setItem(SAVE_KEY,JSON.stringify({v:1,at:Date.now(),sum:{fund:G.fundName,q:G.q,over:!!G.over,cls:G.classCode||null,student:G.student||''},state:serializeGame()})); }catch(e){}
+}
+let saveTimer=null;
+function queueSave(){ clearTimeout(saveTimer); saveTimer=setTimeout(saveGame,300); }
+function readSave(){ try{ const o=JSON.parse(localStorage.getItem(SAVE_KEY)||'null'); return o&&o.v===1&&o.state?o:null; }catch(e){ return null; } }
+function clearSave(){ try{ localStorage.removeItem(SAVE_KEY); }catch(e){} }
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') saveGame(); });
+window.addEventListener('pagehide',saveGame);
+function renderResume(){
+  const S=readSave(); if(!S||START.hideResume) return '';
+  const m=S.sum, when=new Date(S.at), mins=Math.max(1,Math.round((Date.now()-S.at)/60000));
+  return `<section class="resume card" aria-label="Saved game"><div><p class="eyebrow">Saved game</p>
+      <h2>${m.over?'Your finished fund is saved':'Pick up where you left off'}</h2>
+      <p>${esc(m.fund)} · ${m.over?'Year 10 final':`Year ${Math.floor(m.q/4)+1}, quarter ${m.q%4+1}`}${m.cls?` · class ${esc(m.cls)}${m.student?` · ${esc(m.student)}`:''}`:''} · saved ${mins<60?mins+' minute'+(mins>1?'s':'')+' ago':when.toLocaleString()}</p>
+      ${m.over&&m.cls?'<p class="hint">Your result code is in the full report.</p>':''}</div>
+    <div class="row"><button class="primary" data-act="resume">${m.over?'Open the report':'Resume'}</button><button class="ghost" data-act="discardSave">Start fresh</button></div></section>`;
+}
+Object.assign(ACT,{
+  resume:()=>{ const S=readSave(); if(!S) return; try{ G=restoreGame(S.state); G.modal=G.modal&&G.modal.type==='confirmEnd'?null:G.modal; window.scrollTo(0,0); }catch(e){ G=null; START.resumeMsg='This saved game could not be opened.'; } },
+  discardSave:()=>{ clearSave(); START.hideResume=true; },
+});
 // A link ending in #class-CODE fills in a class code; #ch-CODE-SCORE also shows a friend's score to beat.
 (function readHash(){
   try{
@@ -3008,7 +3054,13 @@ document.addEventListener('change',e=>{ if(e.target.id==='clsThesis') INST.form.
     else if((m=h.match(/^ch-(\d{3,9}-[A-Za-z0-9]{6,8})-(\d{1,6})$/))){ START.joinCode=m[1]; const beat=+m[2]/100; if(beat>0&&beat<1000) START.challenge={beat,from:'A friend'}; }
   }catch(e){}
 })();
-render();
+(function boot(){
+  const hot=window.claude&&window.claude.hot;
+  try{ if(hot&&typeof hot.snapshot==='function') hot.snapshot(()=>({save:G?serializeGame():null})); }catch(e){}
+  const go=data=>{ if(data&&data.save&&!G){ try{ G=restoreGame(data.save); }catch(e){} } render(); };
+  if(hot&&typeof hot.ready==='function'){ render(); try{ hot.ready(go); }catch(e){} }
+  else go(hot&&hot.data);
+})();
 </script>
 
 </body></html>

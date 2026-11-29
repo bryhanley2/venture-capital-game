@@ -38,6 +38,10 @@ python3 -m http.server 8000
 - **Field notes**: practitioner notes from the author's Venture Institute (Decile Group, Cohort 7) work and fund experience, written in the author's own words, shown in the Notebook and on teaching cards.
 - **Notebook** tab (lessons, field notes, glossary, fund log) and a discussion guide in the year-10 report.
 
+## Autosave
+
+The game saves to the student's browser after every action and whenever the tab is hidden or closed. Reopening the page offers to resume, including a finished fund (so a result code is never lost to a refresh). Random streams save their exact position, so a resumed game plays out identically to one that was never interrupted. *Start over* clears the save.
+
 ## Classroom use
 
 - **Instructor dashboard** (link at the bottom of the start page): create a class to get a class code that fixes the market seed and settings for every student.
