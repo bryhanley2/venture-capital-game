@@ -707,13 +707,14 @@ const STAGES = ['Pre-seed','Seed','Series A','Series B','Series C','Series D','G
 const FKEYS = ['team','traction','revenue','tech','market','fmf'];
 const FLABEL = {team:'Team strength',traction:'Traction',revenue:'Revenue quality',tech:'Technical differentiation',market:'Market size',fmf:'Founder-market fit'};
 const TOTAL_QS = 40, FUND = 50e6, FEES = 10e6;
-// Session length. A class session compresses the investment period to two years with four
-// founders a quarter (about 32 pitches) so a full fund fits in a 60–90 minute class.
+// Session length. A class session compresses the investment period to two years with three
+// founders a quarter (about 24 pitches), then plays the harvest a year at a time, so a full
+// fund fits in a 60–90 minute class with time for a debrief.
 const MODES = {
-  class:{label:'Class session', invest:8, deals:4, callMult:0.7, blurb:'About 45 minutes of play. Two-year investment period, four founders a quarter, then the harvest years fast-forward between your decisions.'},
+  class:{label:'Class session', invest:8, deals:3, callMult:0.7, yearly:true, checkMult:1.33, qBoost:0.25, blurb:'About an hour of play. Two-year investment period with three founders a quarter, then the harvest moves a year at a time.'},
   full:{label:'Full fund', invest:16, deals:3, callMult:1, blurb:'Two hours or more. Four-year investment period with three founders a quarter, every quarter played out.'},
 };
-let INVEST_QS = 8, DEALS_PER_Q = 4;
+let INVEST_QS = 8, DEALS_PER_Q = 3;
 // Fund terms: 2 and 20 over a 10-year life. LPs commit $50M; the 2% fee is charged on
 // commitments every quarter ($250K x 40 = $10M). Carry is 20% under an American
 // (deal-by-deal) waterfall, with a whole-fund clawback test at the end of the fund's life.
@@ -1136,7 +1137,7 @@ function rec(c,t,text){ if(!c||c.owned){ G.recap.push({t,text}); G.log.push({q:G
 function qLabel(q){return `Y${Math.floor(q/4)+1} Q${q%4+1}`}
 
 function genDeals(){
-  for(let i=0;i<DEALS_PER_Q;i++){ const c=genCompany(); c.lead=leadFor(c); setTerms(c); G.companies.push(c); G.deals.push(c.id); }
+  for(let i=0;i<DEALS_PER_Q;i++){ const c=genCompany(null,MODES[G.mode].qBoost||0); c.lead=leadFor(c); setTerms(c); G.companies.push(c); G.deals.push(c.id); }
   // Referrals come from a separate random stream, so the base deals on a seed are identical for every player.
   const rr=G.refRng, r1=rr(), r2=rr(), r3=rr();
   const elig=FUNDS.filter(f=>f.refers&&G.rel[f.id]>=f.thr).sort((a,b)=>(G.rel[b.id]-b.thr)-(G.rel[a.id]-a.thr));
@@ -1361,7 +1362,9 @@ function burnMultiple(c){
 // Investing and follow-ons
 // ---------------------------------------------------------------------------
 function checkOptions(c){
-  const base=[[250e3,500e3,1e6],[500e3,1e6,2e6],[1.5e6,3e6,5e6]][c.stage];
+  // Class sessions see fewer founders, so checks are a third larger to deploy a similar share of the fund.
+  const cm=MODES[G.mode].checkMult||1, rnd5=x=>Math.round(x/25e3)*25e3;
+  const base=[[250e3,500e3,1e6],[500e3,1e6,2e6],[1.5e6,3e6,5e6]][c.stage].map(x=>rnd5(x*cm));
   const labels=['Participate','Co-lead','Lead'];
   const block=hotRound(c)&&!hasAccess(c);
   return base.map((amt,i)=>({amt,label:labels[i],ok:amt<=G.cash&&amt<=c.round*0.75&&!(block&&i===2),hotBlock:block&&i===2}));
@@ -1385,7 +1388,8 @@ function decide(pid,choice){
       addLog(`Followed on in ${c.name}'s ${STAGES[c.stage]}: ${fmt$(amt)} at ${fmt$(c.post)} post.`,'good');
       if(c.lead&&choice==='full') relChg(c.lead,3,`took your full pro-rata in ${c.name} alongside them.`); } }
   } else if(p.type==='offer'){
-    if(choice==='accept'){ doExit(c,p.val,'Acquisition'); repChg(1); }
+    if(c.status!=='alive'){ /* the company changed before the vote; the offer lapses */ }
+    else if(choice==='accept'){ doExit(c,p.val,'Acquisition'); repChg(1); }
     else { c.heldOffers=(c.heldOffers||0)+1; c.story.push({k:'held',val:p.val});
       // Turning a buyer away costs momentum: a distracted team, a buyer who may not come back.
       c.m-=p.founderSells?CAL.holdSells:CAL.holdKeen;
@@ -1494,6 +1498,8 @@ function stepCompany(c){
   // Fixed draw count per quarter keeps outcomes reproducible regardless of choices.
   const n=gauss(r),raiseRoll=r(),stepN=gauss(r),exitRoll=r(),exitN=gauss(r),evRoll=r(),evType=r(),deathRoll=r(),timing=r();
   const RG=REGIMES[G.regime];
+  // During a yearly skip, a company waiting on its board (a bridge or a sale) pauses until the vote.
+  if(G.holding&&G.pending.some(p=>p.cid===c.id&&(p.type==='bridge'||p.type==='offer'))) return;
   if(c.status==='bridge'){
     // Bridge money buys time, not survival. Odds depend on momentum and how many bridges came before.
     let pOk=sig(CAL.brA+CAL.brM*c.m-CAL.brN*c.bridges);
@@ -1507,7 +1513,8 @@ function stepCompany(c){
     else doExit(c,c.raised*(0.15+0.35*exitRoll),'Soft landing');
     return;
   }
-  if(c.crisis){ if(c.owned) repChg(-3,`${c.name}'s ${c.crisis.short.toLowerCase()} went unanswered.`); c.story.push({k:'crisis',short:c.crisis.short}); c.m-=c.owned?c.crisis.pen:c.crisis.pen*0.5; rec(c,'bad',`${c.name}: the ${c.crisis.short.toLowerCase()} went unaddressed and momentum took a hit.`); c.crisis=null; }
+  if(c.crisis&&G.holding&&c.owned){ /* a crisis waits for your year-end turn */ }
+  else if(c.crisis){ if(c.owned) repChg(-3,`${c.name}'s ${c.crisis.short.toLowerCase()} went unanswered.`); c.story.push({k:'crisis',short:c.crisis.short}); c.m-=c.owned?c.crisis.pen:c.crisis.pen*0.5; rec(c,'bad',`${c.name}: the ${c.crisis.short.toLowerCase()} went unaddressed and momentum took a hit.`); c.crisis=null; }
   const shock=G.shocks.filter(s=>s.sector===c.sector&&s.from<=G.q&&G.q<s.until).reduce((a,s)=>a+s.mag,0);
   c.prevM=c.m;
   c.m=clamp(0.9*c.m+0.1*c.s+RG.mom+shock+0.3*n+c.supQ,-3,3);
@@ -1542,6 +1549,7 @@ function stepCompany(c){
       c.story.push({k:step<1?'down':'up',step,stage:c.stage});
       if(c.referredTo&&step>=1.5&&!c.refPaid){ c.refPaid=1; relChg(c.referredTo,6,`${c.name}, which you referred, raised at a ${step.toFixed(1)}x step-up.`); }
       if(c.owned){
+        for(const old of G.pending.filter(x=>x.cid===c.id&&x.type==='prorata')) decide(old.pid,'pass');
         G.pending.push({pid:'p'+c.id+'_'+G.q,type:'prorata',cid:c.id,amount:ownPre*round,ownPre,step,round});
         teach('prorata',{name:c.name,ownPre,ownPost:c.own,amount:ownPre*round,step});
         if(step>=1.5) teach('markup',{name:c.name,step});
@@ -1556,9 +1564,10 @@ function stepCompany(c){
     }
   }
 }
-function endQuarter(reset=true){
+function endQuarter(reset=true,hold=false){
   if(reset){ G.recap=[]; G.events=[]; }
-  for(const p of [...G.pending]) decide(p.pid,p.type==='prorata'?'pass':p.type==='offer'?'accept':'decline');
+  G.holding=hold;
+  if(!hold) for(const p of [...G.pending]) decide(p.pid,p.type==='prorata'?'pass':p.type==='offer'?'accept':'decline');
   for(const id of G.deals){ const c=byId(id); if(c.status==='deal'){ c.status='alive'; c.passed=!c.owned; } }
   G.deals=[];
   stepMarket();
@@ -1585,6 +1594,15 @@ function skipAhead(){
   G.recap=[]; G.events=[]; let n=0;
   do { endQuarter(false); n++; } while(!G.over && !needsAttention() && G.q>=INVEST_QS && n<40);
 }
+// Class sessions play the harvest a year at a time. The first quarter settles last year's
+// open decisions; the rest hold new ones (and pause companies waiting on a board vote)
+// until the year-end turn.
+function skipYear(){
+  G.recap=[]; G.events=[]; let n=0;
+  do { endQuarter(false,n>0); n++; } while(!G.over && G.q%4!==0 && n<8);
+  G.holding=false;
+}
+const yearlyHarvest=()=>G&&MODES[G.mode].yearly&&G.q>=INVEST_QS;
 
 // ---------------------------------------------------------------------------
 // Scoring
@@ -1685,7 +1703,7 @@ function renderStart(){
       <p class="lede">Students run a $50M seed fund through a ten-year cycle. They price rounds, decide how much to hold back for follow-ons, and see how fees, carry and timing turn gross returns into what limited partners actually receive.</p>
       <table class="glance"><tbody>
         <tr><th scope="row">Format</th><td>Individual play. Give the class one market seed and every student sees the same market and the same founders.</td></tr>
-        <tr><th scope="row">Length</th><td>About 45 minutes of play for a class session, or two hours and more for a full fund.</td></tr>
+        <tr><th scope="row">Length</th><td>About an hour of play for a class session (estimated; faster students finish in 35–40 minutes), or two hours and more for a full fund.</td></tr>
         <tr><th scope="row">Topics</th><td>Valuation and ownership, SAFEs and caps, pro-rata and reserves, bridges, liquidation preferences, the power law, fees and carry, the J-curve.</td></tr>
         <tr><th scope="row">Benchmarks</th><td>Net IRR by quartile from Carta (2017 vintage) and the deal outcome mix from Correlation Ventures.</td></tr>
         <tr><th scope="row">Debrief</th><td>Fourteen teaching moments, each with a discussion question, collected into a discussion guide at the end.</td></tr>
@@ -1753,7 +1771,7 @@ function renderHeader(){
         <div class="hm" data-hud="rep" title="Founder reputation"><small>Founder rep</small><b class="num">${Math.round(G.rep)}</b></div>
       </div>
       <div class="acts">
-        ${harvest&&G.mode==='class'?'<button class="primary" data-act="skip" title="Advance until a decision or crisis needs you">Next decision</button><button data-act="end">One quarter</button>'
+        ${harvest&&MODES[G.mode].yearly?'<button class="primary" data-act="skip" title="Play the next four quarters. Decisions that come up wait for you at the end of the year.">Next year</button>'
           :`<button class="primary" data-act="end">End quarter</button>${harvest?'<button data-act="skip" title="Advance until a decision or crisis needs you">Skip to next decision</button>':''}`}
       </div>
     </div>
@@ -2037,7 +2055,7 @@ function renderPortfolio(){
   const live=own.filter(c=>c.status==='alive'||c.status==='bridge').sort((a,b)=>(b.crisis?1:0)-(a.crisis?1:0)||navOf(b)-navOf(a));
   const done=own.filter(c=>c.status==='exited'||c.status==='dead');
   if(!own.length) return `<div class="card empty"><h3>No investments yet</h3><p>Pick a deal from the deal flow tab. Your portfolio, follow-on offers and founder support live here.</p></div>`;
-  return `${portGrid(own)}${G.pending.length?`<section class="decisions"><div class="section-h"><h2>Decisions this quarter</h2><p>If you don't decide by the end of the quarter, you pass on pro-rata, decline bridges and accept acquisition offers.</p></div>${G.pending.map(decisionCard).join('')}</section>`:''}
+  return `${portGrid(own)}${G.pending.length?`<section class="decisions"><div class="section-h"><h2>Decisions this quarter</h2><p>${yearlyHarvest()?'These came up during the year. ':''}If you don't decide before ${yearlyHarvest()?'the next year':'the end of the quarter'}, you pass on pro-rata, decline bridges and accept acquisition offers.</p></div>${G.pending.map(decisionCard).join('')}</section>`:''}
     <div class="section-h"><div><h2>Active portfolio</h2><p>${G.hours} of ${G.teamHours} team hours left this quarter, shared with diligence. Support in your thesis sector counts 30% more. Fundraising prep only matters if the company raises soon.</p></div></div>
     <div class="port">${live.length?live.map(portCard).join(''):'<div class="card empty">No active companies.</div>'}</div>
     ${done.length?`<div class="section-h"><h2>Exits and write-offs</h2></div>
@@ -2233,7 +2251,7 @@ const GLOSSARY=[
 function tutSteps(){
   const iq=INVEST_QS/4, n=DEALS_PER_Q;
   return [
-    {t:'Your job', b:`You are the general partner of a new $50M seed fund. Over ten years you pick startups, decide who gets more of your money, and try to return as much as possible to your investors, the limited partners (LPs). You have ${iq} year${iq>1?'s':''} to make new investments; after that you only manage the companies you own.`,
+    {t:'Your job', b:`You are the general partner of a new $50M seed fund. Over ten years you pick startups, decide who gets more of your money, and try to return as much as possible to your investors, the limited partners (LPs). You have ${iq} year${iq>1?'s':''} to make new investments; after that you only manage the companies you own${MODES[G?G.mode:'class'].yearly?', and the game moves a year at a time':''}.`,
      demo:`<div class="tut-flow"><div><b>Years 1–${iq}</b><span>Invest in new companies</span></div><div><b>Years ${iq+1}–10</b><span>Follow-ons, bridges and exits</span></div><div><b>Year 10</b><span>Results to your LPs</span></div></div>`},
     {t:'Pitch day', b:`Each quarter, about ${n} founders pitch you one at a time. For each one you can pass, pass and refer the deal to another fund, take a diligence call, or invest. Numbers tagged “deck” come from the founder’s pitch and have not been checked. A diligence call asks up to three questions and verifies what you ask about. It costs your team\u2019s time: quick checks take 1 hour, deep dives like references take 3.`,
      demo:`<div class="tut-demo"><div class="verdict-bar four"><button tabindex="-1"><span>Pass</span><kbd>P</kbd></button><button tabindex="-1"><span>Pass &amp; refer</span><kbd>R</kbd></button><button tabindex="-1"><span>Diligence call</span><kbd>D</kbd></button><button class="primary" tabindex="-1"><span>Invest</span><kbd>I</kbd></button></div><p class="tut-cap">Revenue (ARR) <b>$587K</b> <span class="tag">deck</span> &nbsp;·&nbsp; Monthly burn <span class="ask">ask</span> &nbsp;·&nbsp; References <span class="ask">ask · 3h</span></p></div>`},
@@ -2344,11 +2362,11 @@ function renderModal(){
     const T=G.turn, jumped=G.q-T.pq>1, changed=T.pr!==G.regime, up=ORDER.indexOf(G.regime)<ORDER.indexOf(T.pr);
     const heads=G.recap.slice(0,6), more=G.recap.length-heads.length, n=G.q<INVEST_QS?G.deals.length:0, needs=G.pending.length+G.companies.filter(c=>c.owned&&c.status==='alive'&&c.crisis).length;
     body=`<div class="turn reg-${G.regime}">
-      <p class="eyebrow">${jumped?`Fast-forward · ${G.q-T.pq} quarters`:'New quarter'}</p>
+      <p class="eyebrow">${jumped&&MODES[G.mode].yearly&&T.pq>=INVEST_QS?`Year ${Math.floor(T.pq/4)+1} in review`:jumped?`Fast-forward · ${G.q-T.pq} quarters`:'New quarter'}</p>
       <h2 class="turn-when">Year ${Math.floor(G.q/4)+1} <span>·</span> Q${G.q%4+1}</h2>
       <div class="turn-wx">${weather(G.regime,'big')}<div><b>${REGIMES[G.regime].label} market</b><span>${changed?`${up?'Improving':'Worsening'} from ${REGIMES[T.pr].label.toLowerCase()}`:'Holding steady'} · Fed funds ${G.rate.toFixed(2)}%</span></div></div>
       ${heads.length?`<ul class="turn-news">${heads.map(r=>`<li class="${r.t}">${esc(r.text)}</li>`).join('')}</ul>${more>0?`<p class="muted" style="font-size:.8rem">${more} more in the Notebook's fund log.</p>`:''}`:''}
-      <p class="turn-next">${n?`${n} founders are waiting in the lobby.`:needs?`${needs} decision${needs>1?'s':''} need${needs>1?'':'s'} you in the portfolio.`:'Your portfolio is quiet this quarter.'}</p>
+      <p class="turn-next">${n?`${n} founders are waiting in the lobby.`:needs&&yearlyHarvest()?`${needs} decision${needs>1?'s':''} from the year need${needs>1?'':'s'} you in the portfolio.`:needs?`${needs} decision${needs>1?'s':''} need${needs>1?'':'s'} you in the portfolio.`:'Your portfolio is quiet this quarter.'}</p>
       <div class="mfoot"><button class="primary big" data-act="turnGo">Continue <kbd>Enter</kbd></button></div></div>`;
   }
   if(M.type==='lesson'){
@@ -2394,8 +2412,9 @@ function renderModal(){
   }
   if(M.type==='confirmEnd'){
     const wf=waitingFounders();
-    body=`<div class="modal-h"><h2>End the quarter?</h2></div><p>${[wf?`${wf} founder${wf>1?'s haven\'t':' hasn\'t'} heard from you yet. Ending now passes on ${wf>1?'them':'it'}.`:'',G.pending.length?`You have ${G.pending.length} open portfolio decision${G.pending.length>1?'s':''}. Ending now passes on pro-rata offers and declines bridge requests.`:''].filter(Boolean).join(' ')}</p>
-      <div class="mfoot"><button data-act="close">Go back</button><button class="primary" data-act="forceEnd">End quarter anyway</button></div>`;
+    const yr=yearlyHarvest();
+    body=`<div class="modal-h"><h2>${yr?'Move to next year?':'End the quarter?'}</h2></div><p>${[wf?`${wf} founder${wf>1?'s haven\'t':' hasn\'t'} heard from you yet. Ending now passes on ${wf>1?'them':'it'}.`:'',G.pending.length?`You have ${G.pending.length} open portfolio decision${G.pending.length>1?'s':''}. Ending now passes on pro-rata offers and declines bridge requests.`:''].filter(Boolean).join(' ')}</p>
+      <div class="mfoot"><button data-act="close">Go back</button><button class="primary" data-act="forceEnd">${yr?'Next year anyway':'End quarter anyway'}</button></div>`;
   }
   if(M.type==='restart'){
     body=`<div class="modal-h"><h2>Start a new fund?</h2></div><p>This fund's progress will be lost.</p>
@@ -2644,9 +2663,9 @@ const ACT={
   overlay:(d,el,e)=>{ if(e.target===el){ if(G.modal&&G.modal.type==='lesson') G.lessonQ.shift(); G.modal=null; } },
   decide:d=>decide(d.p,d.c),
   sup:d=>doSupport(+d.id,d.k),
-  end:()=>{ if(G.pending.length||waitingFounders()){G.modal={type:'confirmEnd'};return;} const pq=G.q,pr=G.regime; endQuarter(); markTurn(pq,pr); startQuarterUI(); showEvents(); window.scrollTo(0,0); },
-  forceEnd:()=>{ G.modal=null; const pq=G.q,pr=G.regime; endQuarter(); markTurn(pq,pr); startQuarterUI(); showEvents(); window.scrollTo(0,0); },
-  skip:()=>{ if(G.pending.length){G.modal={type:'confirmEnd'};return;} const pq=G.q,pr=G.regime; skipAhead(); markTurn(pq,pr); startQuarterUI(); showEvents(); window.scrollTo(0,0); },
+  end:()=>{ if(G.pending.length||waitingFounders()){G.modal={type:'confirmEnd'};return;} const pq=G.q,pr=G.regime; if(yearlyHarvest()) skipYear(); else endQuarter(); markTurn(pq,pr); startQuarterUI(); showEvents(); window.scrollTo(0,0); },
+  forceEnd:()=>{ G.modal=null; const pq=G.q,pr=G.regime; if(yearlyHarvest()) skipYear(); else endQuarter(); markTurn(pq,pr); startQuarterUI(); showEvents(); window.scrollTo(0,0); },
+  skip:()=>{ if(G.pending.length){G.modal={type:'confirmEnd'};return;} const pq=G.q,pr=G.regime; if(yearlyHarvest()) skipYear(); else skipAhead(); markTurn(pq,pr); startQuarterUI(); showEvents(); window.scrollTo(0,0); },
   evNext:()=>{ const M=G.modal; if(M.i<G.events.length-1) M.i++; else G.modal=null; },
   evSkip:()=>{ G.modal=null; },
   turnGo:()=>{ G.turn=null; G.modal=null; showEvents(); },

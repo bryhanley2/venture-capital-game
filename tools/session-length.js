@@ -4,10 +4,10 @@ const fs=require('fs'),vm=require('vm');
 const h=fs.readFileSync(require('path').join(__dirname,'..','index.html')+'','utf8');
 const src=h.slice(h.indexOf('// ENGINE START'),h.indexOf('// ENGINE END'));
 const ctx={Math,console,Object,JSON,String,Number,Array,Infinity,isFinite};vm.createContext(ctx);
-vm.runInContext(src+';this.A={newGame,endQuarter,byId,checkOptions,invest,decide,runCall,updateCall,doSupport,needsAttention,INVEST:()=>INVEST_QS,QUESTIONS,QCOST,get G(){return G}};',ctx);
+vm.runInContext(src+';this.A={skipYear,newGame,endQuarter,byId,checkOptions,invest,decide,runCall,updateCall,doSupport,needsAttention,INVEST:()=>INVEST_QS,QUESTIONS,QCOST,get G(){return G}};',ctx);
 const A=ctx.A; let seed=1; const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
 function play(s,team,opt={}){
-  seed=s*977+3; vm.runInContext('MODES.class.deals='+(opt.deals||4),ctx); A.newGame({fund:'F',diff:'normal',mode:'class',team,thesis:'Generalist',gp:0.01,seed:String(s),teach:true});
+  seed=s*977+3; if(opt.deals) vm.runInContext('MODES.class.deals='+opt.deals,ctx); A.newGame({fund:'F',diff:'normal',mode:'class',team,thesis:'Generalist',gp:0.01,seed:String(s),teach:true});
   if(opt.deals) vm.runInContext('MODES.class.deals='+opt.deals,ctx);
   const G=A.G, n={pitches:0,calls:0,invests:0,turns:0,decisions:0,updates:0,support:0,events:0,lessons:0,lobbies:0};
   const keys=A.QUESTIONS.map(q=>q[0]);
@@ -21,6 +21,7 @@ function play(s,team,opt={}){
     for(const c of G.companies) if(c.owned&&c.status==='alive'&&c.crisis&&G.hours>=3){ A.doSupport(c.id,c.crisis.fix); n.support++; }
     // one turn card per ended quarter while investing; in the harvest the game fast-forwards to the next decision
     if(!harvest){ A.endQuarter(); n.turns++; }
+    else if(opt.built){ A.skipYear(); n.turns++; }
     else if(opt.yearly){ let k=0; do{ A.endQuarter(false); k++; } while(!G.over&&G.q%4!==0&&k<40); n.turns++; }
     else { let k=0; do{ A.endQuarter(false); k++; } while(!G.over&&!A.needsAttention()&&k<40); n.turns++; }
     n.events+=G.events.length; G.events=[];
@@ -55,7 +56,4 @@ if(opt.detail) console.log('\nWhere a typical student’s time goes (minutes):')
 console.log('  total      ',Object.values(typ).reduce((a,b)=>a+b,0).toFixed(1));
 
 }
-scenario('A. As built: 4 founders a quarter, harvest stops at every decision',{});
-scenario('B. 3 founders a quarter',{deals:3});
-scenario('C. B + harvest moves a year at a time (decisions batched per year)',{deals:3,yearly:true});
-scenario('D. C + a follow-on policy handles routine pro-rata automatically',{deals:3,yearly:true,autoPro:true,detail:true});
+scenario('Class session as built: 3 founders a quarter, harvest a year at a time',{built:true,detail:true});

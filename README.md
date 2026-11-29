@@ -33,7 +33,7 @@ python3 -m http.server 8000
 
 ## Teaching layer
 
-- **Class session mode** (default) fits a 60–90 minute class; **Full fund** plays all forty quarters.
+- **Class session mode** (default): two-year investment period with three founders a quarter, then the harvest plays a year at a time with that year's follow-ons, bridges and offers held for a year-end turn. Checks are a third larger and deal quality slightly higher than in a full fund, so a typical portfolio of about 11 companies still lands near the median real fund. Estimated median play time is about an hour (`node tools/session-length.js`). **Full fund** plays all forty quarters.
 - **Teaching moments**: fourteen concepts, each shown the first time it comes up, using the student's own numbers and ending with a discussion question.
 - **Field notes**: practitioner notes from the author's Venture Institute (Decile Group, Cohort 7) work and fund experience, written in the author's own words, shown in the Notebook and on teaching cards.
 - **Notebook** tab (lessons, field notes, glossary, fund log) and a discussion guide in the year-10 report.

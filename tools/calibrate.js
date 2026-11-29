@@ -6,7 +6,7 @@ const file=process.argv[2]||require('path').join(__dirname,'..','index.html'), N
 const html=fs.readFileSync(file,'utf8');
 const src=html.slice(html.indexOf('// ENGINE START'),html.indexOf('// ENGINE END'));
 const ctx={Math,console,Object,JSON,String,Number,Array,Infinity,isFinite}; vm.createContext(ctx);
-vm.runInContext(src+(process.env.CAL?`\n;Object.assign(CAL,${process.env.CAL});`:"")+'\n;this.api={newGame,byId,checkOptions,invest,decide,endQuarter,doSupport,runCall,valueOf,settle,get G(){return G}};',ctx);
+vm.runInContext(src+(process.env.CAL?`\n;Object.assign(CAL,${process.env.CAL});`:"")+'\n;this.api={skipYear,yearly:()=>!!(MODES[G.mode].yearly&&G.q>=INVEST_QS),newGame,byId,checkOptions,invest,decide,endQuarter,doSupport,runCall,valueOf,settle,get G(){return G}};',ctx);
 const A=ctx.api;
 let rngS=1; const rnd=()=>{rngS=(rngS*16807)%2147483647;return rngS/2147483647};
 const STRATS={
@@ -27,7 +27,7 @@ for(const [name,S] of Object.entries(STRATS)){
       for(const id of [...G.deals]){const c=A.byId(id); if(!S.pick(c)) continue; const o=A.checkOptions(c).filter(o=>o.ok); if(o.length) A.invest(id,o[Math.min(S.size,o.length-1)].amt);}
       for(const p of [...G.pending]){const c=A.byId(p.cid); A.decide(p.pid,p.type==='prorata'?S.fol(c):(S.bridge(c)?'accept':'decline'));}
       if(S.support) for(const c of G.companies) if(c.owned&&c.status==='alive'&&c.crisis) A.doSupport(c.id,c.crisis.fix);
-      A.endQuarter();
+      if(A.yearly()) A.skipYear(); else A.endQuarter();   // class sessions play the harvest a year at a time
     }
     const R=G.result; irrs.push(R.netIrr==null?-0.2:R.netIrr); tvpis.push(R.tvpi);
     const own=G.companies.filter(c=>c.owned); nOwned.push(own.length);
