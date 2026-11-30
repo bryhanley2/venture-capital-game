@@ -1,0 +1,307 @@
+<title>Power Law Desk</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
+<style>
+/* Layout: a GP's desk. Slim fund bar on top; an inbox on the left; the open conversation on the right. Prototype only. */
+:root{
+  --paper:#ECEFF3; --card:#FFFFFF; --ink:#141E28; --muted:#5A6774; --line:#D3DAE2;
+  --accent:#1F4FD8; --accent-ink:#FFFFFF; --accent-soft:#E2E9FB;
+  --good:#17804F; --good-soft:#DDF2E7; --warn:#A0630E; --warn-soft:#F7EBD4; --bad:#BF3B33; --bad-soft:#F8E0DE;
+  --bubble:#F3F5F8;
+  --f:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#0D1319; --card:#151D26; --ink:#E2E8EE; --muted:#8C98A5; --line:#27323E;
+  --accent:#86A2FF; --accent-ink:#0D1319; --accent-soft:#1B2747;
+  --good:#4CC38A; --good-soft:#123326; --warn:#E3AA45; --warn-soft:#3A2A10; --bad:#F2766D; --bad-soft:#3D1A18;
+  --bubble:#1C2631; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#0D1319; --card:#151D26; --ink:#E2E8EE; --muted:#8C98A5; --line:#27323E;
+  --accent:#86A2FF; --accent-ink:#0D1319; --accent-soft:#1B2747;
+  --good:#4CC38A; --good-soft:#123326; --warn:#E3AA45; --warn-soft:#3A2A10; --bad:#F2766D; --bad-soft:#3D1A18;
+  --bubble:#1C2631; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--f);font-size:15px;line-height:1.5;font-variant-numeric:tabular-nums}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--card)}
+p{margin:0} h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance}
+button{font:inherit;cursor:pointer;border-radius:5px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:.45rem .8rem;font-weight:600;font-size:.86rem}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button.quiet{border-color:transparent;background:transparent;color:var(--muted)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.proto{background:var(--warn-soft);color:var(--ink);font-size:.8rem;text-align:center;padding:6px max(16px,env(safe-area-inset-right,0px)) 6px max(16px,env(safe-area-inset-left,0px))}
+
+/* fund bar */
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--card);border-bottom:1px solid var(--line)}
+.bar-in{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:14px 24px;flex-wrap:wrap;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px))}
+.who{display:flex;align-items:center;gap:10px;font-weight:700}
+.who small{display:block;font-weight:500;color:var(--muted);font-size:.8rem}
+.logo{width:26px;height:26px;flex:0 0 auto}
+.logo rect{fill:var(--accent)} .logo path{fill:none;stroke:var(--accent-ink);stroke-width:2.6;stroke-linecap:round} .logo circle{fill:var(--accent-ink)}
+.meters{display:flex;gap:18px;flex-wrap:wrap;flex:1;justify-content:flex-end}
+.m{position:relative;display:grid;line-height:1.15}
+.m small{font-size:.72rem;color:var(--muted);font-weight:600}
+.m b{font-size:.98rem}
+.delta{position:absolute;right:-6px;top:-14px;font-size:.7rem;font-weight:700;padding:0 5px;border-radius:4px;animation:up 1.6s ease-out both}
+.delta.down{color:var(--bad);background:var(--bad-soft)} .delta.upv{color:var(--good);background:var(--good-soft)}
+@keyframes up{0%{opacity:0;transform:translateY(4px)}15%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
+.drawers{display:flex;gap:4px}
+.drawers button{font-weight:500;color:var(--muted)}
+
+/* desk */
+.desk{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:360px minmax(0,1fr);gap:0;min-height:calc(100vh - 110px);padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+.inbox{border-right:1px solid var(--line);padding:16px 16px 40px 0;display:grid;gap:4px;align-content:start}
+.inbox-h{display:flex;justify-content:space-between;align-items:baseline;padding:0 4px 8px}
+.inbox-h h2{font-size:1.05rem;font-weight:650}
+.inbox-h span{font-size:.8rem;color:var(--muted)}
+.item{display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;text-align:left;width:100%;padding:10px;border:1px solid transparent;border-radius:6px;background:transparent;font-weight:400}
+.item:hover{background:var(--card)}
+.item.on{background:var(--card);border-color:var(--line)}
+.item .from{display:flex;justify-content:space-between;gap:8px;font-size:.8rem;color:var(--muted)}
+.item .subj{font-weight:600;font-size:.92rem;margin-top:1px}
+.item .prev{font-size:.82rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item.unread .subj::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:6px;vertical-align:1px}
+.item.done{opacity:.6}
+.tag{font-size:.7rem;font-weight:600;padding:1px 6px;border-radius:3px;background:var(--paper);border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.tag.urgent{background:var(--bad-soft);border-color:transparent;color:var(--bad)}
+.tag.ref{background:var(--good-soft);border-color:transparent;color:var(--good)}
+.tag.meet{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
+.av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:.8rem;background:var(--accent-soft);color:var(--accent)}
+.av.fund{border-radius:8px;background:var(--good-soft);color:var(--good)}
+.av.sys{border-radius:8px;background:var(--paper);color:var(--muted);border:1px solid var(--line)}
+.av.lp{border-radius:8px;background:var(--warn-soft);color:var(--warn)}
+
+/* scene */
+.scene{padding:20px 0 60px 28px;min-width:0}
+.scene-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.scene-h h1{font-size:1.45rem;font-weight:650;letter-spacing:-.01em}
+.scene-h .sub{color:var(--muted);font-size:.88rem}
+.back{display:none}
+.empty{color:var(--muted);padding:60px 0;text-align:center}
+.letter{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px 20px;display:grid;gap:12px;max-width:720px}
+.letter p{line-height:1.6}
+.sig{color:var(--muted);font-size:.9rem}
+.replies{display:grid;gap:8px;max-width:720px;margin-top:14px}
+.replies p.lbl{font-size:.8rem;font-weight:600;color:var(--muted)}
+.reply{text-align:left;display:flex;justify-content:space-between;gap:12px;align-items:center;padding:.65rem .85rem;font-weight:500}
+.reply small{color:var(--muted);font-weight:500;white-space:nowrap}
+.note{font-size:.88rem;padding:8px 12px;border-radius:0 6px 6px 0;border-left:3px solid var(--accent);background:var(--accent-soft);max-width:720px}
+.note.good{border-left-color:var(--good);background:var(--good-soft)}
+.note.warn{border-left-color:var(--warn);background:var(--warn-soft)}
+
+/* triage */
+.slots{font-size:.88rem;color:var(--muted)}
+.slots b{color:var(--ink)}
+.decks{display:grid;gap:8px;max-width:860px}
+.deck{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;transition:opacity .2s}
+.deck .logo-mark{width:40px;height:40px;border-radius:9px;display:grid;place-items:center;font-weight:700;color:#fff;font-size:.95rem}
+.deck h3{font-size:1rem;font-weight:650}
+.deck .one{font-size:.88rem}
+.deck .facts{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.8rem;color:var(--muted);margin-top:3px}
+.deck .facts b{color:var(--ink);font-weight:600}
+.deck .acts{display:flex;gap:6px}
+.deck.passed{opacity:.45}
+.deck.met{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.hot{color:var(--bad);font-weight:600}
+
+/* meeting */
+.meet{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:18px;align-items:start}
+.thread{display:grid;gap:10px;align-content:start}
+.msg{max-width:78%;padding:10px 13px;border-radius:12px;line-height:1.5;font-size:.94rem}
+.msg.them{background:var(--card);border:1px solid var(--line);border-top-left-radius:4px;justify-self:start}
+.msg.you{background:var(--accent);color:var(--accent-ink);border-top-right-radius:4px;justify-self:end}
+.msg .meta{display:block;font-size:.72rem;opacity:.75;margin-bottom:2px;font-weight:600}
+.sys{justify-self:center;font-size:.8rem;color:var(--muted);text-align:center;max-width:90%}
+.sys.warn{color:var(--warn);font-weight:600}
+.typing{justify-self:start;color:var(--muted);font-size:.85rem;padding:4px 10px}
+.typing i{display:inline-block;width:6px;height:6px;margin:0 1px;border-radius:50%;background:var(--muted);animation:blink 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}
+.lesson{justify-self:stretch;border:1px solid var(--line);border-left:4px solid var(--good);background:var(--card);border-radius:6px;padding:12px 14px;display:grid;gap:6px;font-size:.9rem}
+.lesson b.t{font-size:.95rem}
+.lesson .q{background:var(--accent-soft);border-radius:5px;padding:6px 10px;font-size:.86rem}
+.ask{position:sticky;bottom:0;background:var(--paper);padding:12px 0 calc(8px + env(safe-area-inset-bottom,0px));display:grid;gap:8px;border-top:1px solid var(--line);margin-top:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-weight:500;font-size:.84rem;padding:.35rem .6rem;border-radius:999px}
+.chip small{color:var(--muted);margin-left:4px;font-weight:600}
+.decide{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.side{position:sticky;top:76px;display:grid;gap:10px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:grid;gap:6px;font-size:.86rem}
+.panel h3{font-size:.82rem;font-weight:600;color:var(--muted)}
+.kv{display:flex;justify-content:space-between;gap:10px}
+.kv span:first-child{color:var(--muted)}
+.kv b.unk{font-weight:500;color:var(--muted);font-style:italic}
+.kv b.new{color:var(--good)}
+.ladder{position:relative;height:24px;border-radius:5px;background:var(--paper);border:1px solid var(--line);overflow:hidden;display:flex}
+.ladder span{display:grid;place-items:center;font-size:.7rem;font-weight:600;border-right:2px solid var(--card)}
+.ladder span:nth-child(1){background:var(--accent-soft);width:25%} .ladder span:nth-child(2){background:var(--warn-soft);width:25%} .ladder span:nth-child(3){flex:1;color:var(--muted);background:repeating-linear-gradient(135deg,var(--paper) 0 6px,var(--line) 6px 7px)}
+.ladder i{position:absolute;top:-2px;bottom:-2px;width:3px;background:var(--ink);transition:left .5s}
+.stamp{justify-self:center;border:3px solid var(--good);color:var(--good);font-weight:700;font-size:1.3rem;letter-spacing:.05em;padding:4px 14px;border-radius:6px;transform:rotate(-6deg);animation:thump .3s cubic-bezier(.3,1.6,.5,1) both}
+.stamp.pass{border-color:var(--muted);color:var(--muted)}
+@keyframes thump{from{opacity:0;transform:rotate(-6deg) scale(1.8)}to{opacity:1;transform:rotate(-6deg) scale(1)}}
+
+/* quarter turn */
+.veil{position:fixed;inset:0;z-index:50;background:rgba(10,16,22,.6);display:grid;place-items:center;padding:16px}
+.veil .card{background:var(--card);border-radius:10px;padding:26px 28px;max-width:460px;display:grid;gap:10px;text-align:center}
+.veil h2{font-size:2rem;font-weight:650}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:860px){
+  .desk{grid-template-columns:1fr}
+  .inbox{border-right:0;padding-right:0}
+  .scene{padding:16px 0 40px}
+  .desk.open .inbox{display:none}
+  .desk:not(.open) .scene{display:none}
+  .back{display:inline-block}
+  .meet{grid-template-columns:1fr}
+  .side{position:static;order:-1}
+  .drawers{display:none}
+  .bar-in{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px}
+  .meters{grid-column:1/-1;grid-row:2;justify-content:space-between;flex-wrap:nowrap;gap:10px}
+  .msg{max-width:90%}
+}
+</style>
+
+<div class="proto">Prototype of the new desk layout, with sample content. Decisions here don't affect a real game.</div>
+<header class="bar"><div class="bar-in">
+  <div class="who"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8"/><path d="M7 7 C 9 19, 13 23, 25 24"/><circle cx="7" cy="7" r="2.4"/></svg><div>Fund I<small id="when">Year 1 · Quarter 2</small></div></div>
+  <div class="meters">
+    <div class="m" id="m-cash"><small>Dry powder</small><b id="cash"></b></div>
+    <div class="m" id="m-hours"><small>Team hours</small><b id="hours"></b></div>
+    <div class="m"><small>Net TVPI</small><b>0.94x</b></div>
+  </div>
+  <nav class="drawers" aria-label="Reference"><button title="Opens your portfolio in the full game">Portfolio</button><button title="Opens what your LPs see in the full game">LP view</button><button title="Opens your notes and glossary in the full game">Notebook</button></nav>
+  <button class="primary" data-act="endq">End quarter</button>
+</div></header>
+<main class="desk" id="desk"><aside class="inbox" id="inbox" aria-label="Inbox"></aside><section class="scene" id="scene" aria-live="polite"></section></main>
+
+<script>
+// Sample state for the prototype.
+const S={cash:39.25,hours:12,week:0,cap:12.4,sel:null,met:0,maxMeet:3,
+  items:[
+    {id:'decks',av:'6',avc:'sys',from:'Deal flow',time:'Mon',subj:'6 new decks this quarter',prev:'Pick up to 3 founders to meet. The rest get a polite pass.',tag:['Triage',''],unread:true},
+    {id:'calyx',av:'TA',from:'Theo Achebe · Calyxstack',time:'Mon',subj:'Our VP of Engineering just resigned',prev:'She is joining a bigger company. We have two releases due this quarter and…',tag:['Needs you','urgent'],unread:true},
+    {id:'brix',av:'TW',avc:'fund',from:'Priya Raman · Tidewell Ventures',time:'Sun',subj:'Brixlabs: want in? We are leading',prev:'We are leading their seed and saved you room at the first-close cap.',tag:['Referral','ref'],unread:true},
+    {id:'halo',av:'MO',from:'Maya Okafor · Halowise',time:'Fri',subj:'Q1 update: we signed Crestline Foods',prev:'Biggest contract in our history. ARR is now $1.1M, up from $640K…',tag:['Update',''],unread:true},
+    {id:'lp',av:'LP',avc:'lp',from:'Fund administrator',time:'Thu',subj:'Q2 capital call sent to LPs',prev:'$1.20M called this quarter: $0.25M for fees, $0.95M for investments.',tag:['LPs',''],unread:false},
+  ],
+  decks:[
+    {id:'lumen',n:'Lumenpoint',c:'#2B6CB0',one:'Evaluation and monitoring for LLM apps in regulated industries',st:'Seed',raise:'$2.2M',cap:'$12.4M cap',arr:'$210K',g:'133%',hot:true,f:'Jin Eriksen'},
+    {id:'ost',n:'Oststack',c:'#2F855A',one:'Treasury management for startups with idle cash',st:'Pre-seed',raise:'$1.1M',cap:'$6.0M cap',arr:'$38K',g:'—',hot:false},
+    {id:'dov',n:'Dovflow',c:'#B7791F',one:'Field service scheduling for HVAC contractors',st:'Seed',raise:'$3.0M',cap:'$15.0M cap',arr:'$420K',g:'88%',hot:false},
+    {id:'tess',n:'Tessly',c:'#9F3A38',one:'Carbon accounting for mid-market manufacturers',st:'Series A',raise:'$9.0M',cap:'$46M post',arr:'$1.9M',g:'61%',hot:true},
+    {id:'iri',n:'Iriloop',c:'#6B46C1',one:'Remote monitoring for patients recovering from surgery',st:'Pre-seed',raise:'$1.5M',cap:'$7.5M cap',arr:'$52K',g:'—',hot:false},
+    {id:'mira',n:'Miraforge',c:'#2C7A7B',one:'Security compliance automation for SOC 2 and HIPAA',st:'Seed',raise:'$2.8M',cap:'$13.0M cap',arr:'$310K',g:'140%',hot:false},
+  ],
+  deckState:{}, done:{}, threads:{},
+};
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const $=id=>document.getElementById(id);
+let prevCash=null, prevHours=null;
+function bar(){
+  $('cash').textContent='$'+S.cash.toFixed(1)+'M'; $('hours').textContent=S.hours+' left';
+  const d=(el,txt,cls)=>{ const x=document.createElement('span'); x.className='delta '+cls; x.textContent=txt; $(el).appendChild(x); setTimeout(()=>x.remove(),1700); };
+  if(prevCash!=null&&S.cash!==prevCash) d('m-cash',(S.cash<prevCash?'−$':'+$')+Math.abs(S.cash-prevCash).toFixed(1)+'M',S.cash<prevCash?'down':'upv');
+  if(prevHours!=null&&S.hours!==prevHours) d('m-hours',(S.hours<prevHours?'−':'+')+Math.abs(S.hours-prevHours)+'h',S.hours<prevHours?'down':'upv');
+  prevCash=S.cash; prevHours=S.hours;
+}
+function inbox(){
+  const open=S.items.filter(i=>!S.done[i.id]).length;
+  $('inbox').innerHTML=`<div class="inbox-h"><h2>Inbox</h2><span>${open} open</span></div>`+S.items.map(i=>`
+    <button class="item ${i.unread?'unread':''} ${S.sel===i.id?'on':''} ${S.done[i.id]?'done':''}" data-act="open" data-id="${i.id}" aria-current="${S.sel===i.id}">
+      <span class="av ${i.avc||''}" aria-hidden="true">${esc(i.av)}</span>
+      <span style="min-width:0"><span class="from"><span>${esc(i.from)}</span><span>${S.done[i.id]?'✓':esc(i.time)}</span></span>
+      <span class="subj">${esc(i.subj)}</span>
+      <span style="display:flex;gap:6px;align-items:center;min-width:0"><span class="tag ${i.tag[1]}">${i.tag[0]}</span><span class="prev">${esc(i.prev)}</span></span></span>
+    </button>`).join('');
+}
+const head=(title,sub,right='')=>`<div class="scene-h"><div><button class="quiet back" data-act="back">← Inbox</button><h1>${title}</h1><p class="sub">${sub}</p></div>${right}</div>`;
+const scenes={
+  decks(){
+    const left=S.maxMeet-S.met;
+    return head('Deck pile · Year 1, Q2','Six founders reached out this quarter. A first look is free; a meeting is where diligence happens.',`<p class="slots">Meetings left: <b>${left} of ${S.maxMeet}</b></p>`)+
+    `<div class="decks">${S.decks.map(d=>{const st=S.deckState[d.id];return `<div class="deck ${st||''}">
+      <span class="logo-mark" style="background:${d.c}" aria-hidden="true">${d.n.slice(0,2)}</span>
+      <div style="min-width:0"><h3>${d.n} <span class="tag">${d.st}</span></h3><p class="one">${esc(d.one)}</p>
+        <p class="facts"><span>Raising <b>${d.raise}</b></span><span><b>${d.cap}</b></span><span>Deck ARR <b>${d.arr}</b></span><span>Growth <b>${d.g}</b></span>${d.hot?'<span class="hot">Hot round · closes week 4</span>':''}</p></div>
+      <div class="acts">${st==='met'?'<span class="tag meet">Meeting booked</span>':st==='passed'?'<span class="tag">Passed</span>':`<button data-act="tpass" data-id="${d.id}">Pass</button><button class="primary" data-act="tmeet" data-id="${d.id}" ${left<=0?'disabled':''}>Meet</button>`}</div></div>`}).join('')}</div>
+    ${S.met>=S.maxMeet||Object.keys(S.deckState).length===S.decks.length?'<p class="note good" style="margin-top:12px">Done. Your meetings are in the inbox.</p>':''}`;
+  },
+  lumen(){
+    const T=S.threads.lumen||(S.threads.lumen={msgs:[{w:'them',who:'Jin Eriksen',t:"Thanks for making time. At Lumenpoint we build evaluation and monitoring for LLM apps in banks and insurers. We're at $210K ARR, up 133% in the last year, raising $2.2M at a $12.4M cap. Larchmere is circling, so we'd like to close fast."}],asked:[],facts:{},outcome:null});
+    const Q=[['arr','What is your current revenue run rate?',1],['burn','What is your monthly burn?',1],['lois','Any signed LOIs or paid pilots?',2],['refs','Can we run references on the founders?',3],['tech','Walk us through the technology',3]];
+    const capNow=S.week>=2?'$17.4M':'$12.4M';
+    return head('Meeting: Lumenpoint','Jin Eriksen, CEO · AI & Infra · Seed · Larchmere is leading')+
+    `<div class="meet"><div class="thread" id="thread">${T.msgs.map(m=>m.w==='sys'?`<p class="sys ${m.cls||''}">${m.t}</p>`:m.w==='lesson'?m.t:m.w==='stamp'?m.t:`<div class="msg ${m.w}"><span class="meta">${m.w==='you'?'You':esc(m.who)}</span>${esc(m.t)}</div>`).join('')}
+      ${T.typing?'<p class="typing" aria-label="Jin is typing"><i></i><i></i><i></i></p>':''}
+      ${T.outcome?'':`<div class="ask"><div class="chips">${Q.filter(q=>!T.asked.includes(q[0])).map(q=>`<button class="chip" data-act="ask" data-k="${q[0]}" ${S.hours<q[2]||T.typing?'disabled':''}>${q[1]}<small>${q[2]}h</small></button>`).join('')}</div>
+        <div class="decide"><button class="primary" data-act="invest" ${T.typing?'disabled':''}>Invest $750K at ${capNow}</button><button data-act="pass" ${T.typing?'disabled':''}>Pass</button><span class="sys" style="justify-self:auto">Each hour on the phone is time the round keeps moving.</span></div></div>`}
+    </div>
+    <aside class="side"><div class="panel"><h3>The round</h3><div class="ladder" aria-label="Price schedule"><span>$12.4M</span><span>$17.4M</span><span>closed</span><i style="left:${Math.min(S.week,4)/8*50*2}%"></i></div><div class="kv"><span>Week</span><b>${S.week} of 4</b></div><div class="kv"><span>Cap now</span><b>${capNow}</b></div></div>
+      <div class="panel"><h3>What you know</h3>
+        ${[['Revenue','arr','$210K (deck)'],['Monthly burn','burn',null],['Signed pilots','lois',null],['References','refs',null],['Technology','tech',null]].map(([l,k,d])=>`<div class="kv"><span>${l}</span>${T.facts[k]?`<b class="new">${T.facts[k]}</b>`:d?`<b>${d}</b>`:'<b class="unk">ask</b>'}</div>`).join('')}</div></aside></div>`;
+  },
+  calyx(){
+    const r=S.threads.calyx;
+    return head('Our VP of Engineering just resigned','Theo Achebe, CEO · Calyxstack · you own 4.1%')+
+    `<article class="letter"><p>Hi,</p><p>Ana, our VP of Engineering, is leaving for a larger company at the end of the month. We have two releases due this quarter and the team is rattled. I don't want to slip the roadmap right before we raise.</p><p>Could you help us find a replacement, or at least an interim lead? Any intros would mean a lot.</p><p class="sig">Theo</p></article>
+    ${r?`<div class="replies"><p class="note ${r.cls}">${r.t}</p></div>`:`<div class="replies"><p class="lbl">Your reply</p>
+      <button class="reply" data-act="crisis" data-k="recruit" ${S.hours<2?'disabled':''}>"I'll send you three senior engineers I know this week."<small>Recruiting help · 2h</small></button>
+      <button class="reply" data-act="crisis" data-k="board" ${S.hours<3?'disabled':''}>"Let's do a board session and re-plan the quarter."<small>Board session · 3h</small></button>
+      <button class="reply" data-act="crisis" data-k="none">"Busy quarter on our side. Keep me posted."<small>No time spent</small></button></div>`}`;
+  },
+  brix(){
+    const r=S.threads.brix;
+    return head('Brixlabs: want in? We are leading','Priya Raman, Partner · Tidewell Ventures · relationship: Warm')+
+    `<article class="letter"><p>Hi,</p><p>We're leading the seed for Brixlabs, construction project management for subcontractors. $380K ARR, strong references, and the round is moving quickly. Because you split the Halowise bridge with us, I held you an allocation at the first-close cap of $11M until the round closes.</p><p>Want me to set up a meeting with the founder?</p><p class="sig">Priya</p></article>
+    ${r?`<div class="replies"><p class="note ${r.cls}">${r.t}</p></div>`:`<div class="replies"><p class="lbl">Your reply</p>
+      <button class="reply" data-act="ref" data-k="yes">"Yes, please set it up. Thanks for thinking of us."<small>Adds a meeting</small></button>
+      <button class="reply" data-act="ref" data-k="no">"Not for us this time, but I appreciate it."<small>Tidewell stays warm</small></button></div>`}`;
+  },
+  halo(){
+    return head('Q1 update: we signed Crestline Foods','Maya Okafor, CEO · Halowise · you own 6.2%')+
+    `<article class="letter"><p>Hi all,</p><p>Big quarter: we signed Crestline Foods, the largest contract in our history. ARR is now <b>$1.1M</b>, up from $640K last quarter, and net retention is 128%. Burn is steady at $140K a month, so we have 19 months of runway.</p><p>We'll start Series A conversations in the fall. Thank you for the customer intros in January. Two of them are in late-stage pilots.</p><p class="sig">Maya</p></article>
+    <div class="replies"><p class="note good">No decision needed. Your intros helped: Halowise's momentum is now <b>strong</b>. Expect a pro-rata decision when it raises its Series A.</p></div>`;
+  },
+  lp(){
+    return head('Q2 capital call sent to LPs','Fund administrator · Fund I')+
+    `<article class="letter"><p>This quarter's capital call has gone out to your limited partners.</p>
+      <p><b>$1.20M called:</b> $0.25M for the management fee and $0.95M for new investments. LPs have now paid in $2.45M of their $50M commitment.</p>
+      <p class="sig">Funds call capital just before they use it, so LP money is not sitting idle. That is also why early cash flows to LPs are negative: the start of the J-curve.</p></article>`;
+  },
+  meetings(){ return ''; },
+};
+function sceneHtml(){ if(!S.sel) return `<p class="empty">Select a message to open it.</p>`; const id=S.sel; return (scenes[id]||scenes.lumen)(); }
+function render(){ bar(); inbox(); $('scene').innerHTML=sceneHtml(); $('desk').classList.toggle('open',!!S.sel); const t=$('thread'); if(t) t.lastElementChild&&t.scrollIntoView({block:'end',behavior:'smooth'}); }
+function addMeeting(d){ if(S.items.some(i=>i.id===d.id)) return; S.items.unshift({id:d.id,av:d.n.slice(0,2),from:(d.f||'Founder')+' · '+d.n,time:'Now',subj:'Meeting: '+d.n,prev:d.one,tag:['Meeting','meet'],unread:true}); }
+const ANS={arr:['Verified: $210K ARR. About $60K of the deck number is signed but not live yet.','$210K verified'],burn:['We burn about $95K a month, so 18 months of runway.','$95K / month'],lois:['Four paid pilots, two with top-20 US banks.','4 paid pilots'],refs:['Two former managers call Jin the best engineer they hired. One flags slow hiring.','Strong, slow to hire'],tech:['Proprietary eval datasets from bank pilots. A funded rival would need about a year.','Moderate moat']};
+const ACT={
+  open:d=>{ S.sel=d.id; const it=S.items.find(i=>i.id===d.id); if(it) it.unread=false; },
+  back:()=>{ S.sel=null; },
+  tpass:d=>{ S.deckState[d.id]='passed'; },
+  tmeet:d=>{ if(S.met>=S.maxMeet) return; S.deckState[d.id]='met'; S.met++; addMeeting(S.decks.find(x=>x.id===d.id)); if(S.met>=S.maxMeet||Object.keys(S.deckState).length===S.decks.length) S.done.decks=true; },
+  ask:d=>{ const T=S.threads.lumen, q={arr:['What is your current revenue run rate?',1],burn:['What is your monthly burn?',1],lois:['Any signed LOIs or paid pilots?',2],refs:['Can we run references on the founders?',3],tech:['Walk us through the technology',3]}[d.k];
+    if(S.hours<q[1]) return; S.hours-=q[1]; T.asked.push(d.k); T.msgs.push({w:'you',t:q[0]}); T.typing=true;
+    const wasWeek=S.week; S.week=Math.min(4,S.week+q[1]*0.7);
+    setTimeout(()=>{ T.typing=false; T.msgs.push({w:'them',who:'Jin Eriksen',t:ANS[d.k][0]}); T.facts[d.k]=ANS[d.k][1];
+      if(wasWeek<2&&S.week>=2){ T.msgs.push({w:'sys',cls:'warn',t:'While you were digging in, the round moved: the cap is now $17.4M. The same check buys 29% less of the company.'});
+        T.msgs.push({w:'lesson',t:`<div class="lesson"><b class="t">Speed versus diligence</b><p>You paid in time, and the round paid you back in price: $12.4M became $17.4M while you asked questions. Hot rounds reward investors who build conviction before the meeting.</p><p class="q"><b>For discussion:</b> When is another diligence call worth a higher price?</p></div>`}); }
+      render(); },700); },
+  invest:()=>{ const T=S.threads.lumen; T.outcome='fund'; S.cash-=0.75; T.msgs.push({w:'you',t:'We’re in for $750K.'}); T.msgs.push({w:'stamp',t:'<p class="stamp">Funded · $750K</p>'}); T.msgs.push({w:'them',who:'Jin Eriksen',t:'Thrilled to have you in. Wiring instructions are on their way.'}); S.done.lumen=true; },
+  pass:()=>{ const T=S.threads.lumen; T.outcome='pass'; T.msgs.push({w:'you',t:'We’re going to pass for now. Happy to stay in touch.'}); T.msgs.push({w:'stamp',t:'<p class="stamp pass">Passed</p>'}); T.msgs.push({w:'them',who:'Jin Eriksen',t:T.asked.length>=2?'We spent a lot of time on this. Wish we’d heard sooner.':'Understood. We’ll send the Series A deck.'}); S.done.lumen=true; },
+  crisis:d=>{ const r={recruit:['good','Theo: "Three intros already? You’re a lifesaver." The hire is covered, and founders hear you show up. Founder reputation +3.',2],board:['good','Theo: "That helped us re-plan. One release slips, the critical one ships." Momentum protected. Founder reputation +3.',3],none:['warn','Theo: "Understood." The crisis goes unanswered: Calyxstack loses momentum next quarter, and founders notice. Founder reputation −3.',0]}[d.k];
+    S.hours-=r[2]; S.threads.calyx={cls:r[0],t:r[1]}; S.done.calyx=true; },
+  ref:d=>{ if(d.k==='yes'){ S.threads.brix={cls:'good',t:'Priya: "Great, I’ll intro you to Sam this afternoon." A meeting with Brixlabs is in your inbox, held at the first-close cap.'}; scenes.brixmeet=()=>head('Meeting: Brixlabs','Sam Ortiz, CEO')+'<p class="note">In the full build, this opens a meeting like Lumenpoint’s, with your price held by Tidewell.</p>'; addMeeting({id:'brixmeet',n:'Brixlabs',one:'Project management for construction subcontractors',f:'Sam Ortiz'}); }
+    else S.threads.brix={cls:'',t:'Priya: "No problem, next time." The relationship stays warm.'}; S.done.brix=true; },
+  endq:()=>{ const v=document.createElement('div'); v.className='veil'; v.innerHTML=`<div class="card"><p class="sys">New quarter</p><h2>Year 1 · Q3</h2><p>In the full build, the next quarter's deck pile, founder updates and decisions land in your inbox here.</p><button class="primary" data-act="closeveil">Back to the prototype</button></div>`; document.body.appendChild(v); },
+  closeveil:()=>{ document.querySelector('.veil')?.remove(); },
+};
+scenes.lumen=scenes.lumen; scenes.ost=scenes.dov=scenes.tess=scenes.iri=scenes.mira=()=>head('Meeting booked','')+'<p class="note">In the prototype, only the Lumenpoint meeting is playable. It shows how every meeting would work.</p>';
+document.addEventListener('click',e=>{ const el=e.target.closest('[data-act]'); if(!el) return; const f=ACT[el.dataset.act]; if(!f) return; f(el.dataset); if(el.dataset.act!=='endq') render(); });
+S.sel=window.innerWidth>860?'decks':null; S.items[0].unread=window.innerWidth<=860;
+render();
+</script>
