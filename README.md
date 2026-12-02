@@ -25,6 +25,7 @@ python3 -m http.server 8000
 ## How a quarter plays
 
 - **Pitch day.** Founders pitch one at a time: pass, pass and refer, take a diligence call, or invest.
+- **Term sheets and confirmatory diligence.** Investing sends a term sheet that locks the price, then the team spends 3 hours checking six areas (references, revenue, cap table, customers, burn, technology and market). Each comes back clear, watch or red flag. With fewer than 3 hours left the check is rushed and covers fewer areas. You then close, ask for a 25% lower price (only after a red flag; the founder may refuse), or walk away: free with a red flag, −3 reputation without one. Red flags are real problems that lower the company's odds. About half of all startups carry one, but a student who covers three or four areas with pitch-stage questions sees red on only 20–25% of term sheets.
 - **Rounds run on a clock.** Demand sets the schedule. Hot rounds step the cap up every two weeks (for example $10M, then $14M, then $20M) and close fast. Each diligence call takes about two weeks, so diligence costs price and sometimes the deal.
 - **Price moves.** With no lead you can propose a lower cap; cold rounds can be left open and may come back cheaper next quarter, or fill without you.
 - **Relationships.** Four fictional co-investor funds and a founder reputation score. Close relationships hold your allocation at the first-close cap in hot rounds, bring referred deals, and help portfolio companies raise.
@@ -34,7 +35,7 @@ python3 -m http.server 8000
 ## Teaching layer
 
 - **Class session mode** (default): two-year investment period with three founders a quarter, then the harvest plays a year at a time with that year's follow-ons, bridges and offers held for a year-end turn. Checks are a third larger and deal quality slightly higher than in a full fund, so a typical portfolio of about 11 companies still lands near the median real fund. Estimated median play time is about an hour (`node tools/session-length.js`). **Full fund** plays all forty quarters.
-- **Teaching moments**: fourteen concepts, each shown the first time it comes up, using the student's own numbers and ending with a discussion question.
+- **Teaching moments**: fifteen concepts, each shown the first time it comes up, using the student's own numbers and ending with a discussion question.
 - **Field notes**: practitioner notes from the author's Venture Institute (Decile Group, Cohort 7) work and fund experience, written in the author's own words, shown in the Notebook and on teaching cards.
 - **Notebook** tab (lessons, field notes, glossary, fund log) and a discussion guide in the year-10 report.
 
@@ -60,6 +61,8 @@ Company outcomes are tuned with the `CAL` table in `index.html`. To check calibr
 ```bash
 node tools/calibrate.js index.html 300
 ```
+
+`DD=1` plays deals through term sheets; `DD=walk` also walks away from every red flag. Walking keeps median IRR about the same or slightly higher with fewer total losses, but a bot that doesn't replace the deals it drops deploys less capital.
 
 ## Project layout
 

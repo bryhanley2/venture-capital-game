@@ -4,7 +4,7 @@ const fs=require('fs'),vm=require('vm');
 const h=fs.readFileSync(require('path').join(__dirname,'..','index.html')+'','utf8');
 const src=h.slice(h.indexOf('// ENGINE START'),h.indexOf('// ENGINE END'));
 const ctx={Math,console,Object,JSON,String,Number,Array,Infinity,isFinite};vm.createContext(ctx);
-vm.runInContext(src+';this.A={skipYear,newGame,endQuarter,byId,checkOptions,invest,decide,runCall,updateCall,doSupport,needsAttention,INVEST:()=>INVEST_QS,QUESTIONS,QCOST,get G(){return G}};',ctx);
+vm.runInContext(src+';this.A={skipYear,newGame,endQuarter,byId,checkOptions,invest,sendTermSheet,closeDeal,decide,runCall,updateCall,doSupport,needsAttention,INVEST:()=>INVEST_QS,QUESTIONS,QCOST,get G(){return G}};',ctx);
 const A=ctx.A; let seed=1; const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
 function play(s,team,opt={}){
   seed=s*977+3; if(opt.deals) vm.runInContext('MODES.class.deals='+opt.deals,ctx); A.newGame({fund:'F',diff:'normal',mode:'class',team,thesis:'Generalist',gp:0.01,seed:String(s),teach:true});
@@ -16,7 +16,7 @@ function play(s,team,opt={}){
     if(!harvest){ n.lobbies++;
       for(const id of [...G.deals]){ const c=A.byId(id); n.pitches++;
         if(rnd()<0.55&&G.hours>=2){ const pick=[]; for(let t=0;t<3;t++){ const k=keys[Math.floor(rnd()*keys.length)]; if(!pick.includes(k)&&!c.asked.includes(k)&&A.QCOST[k]+pick.reduce((a,x)=>a+A.QCOST[x],0)<=G.hours) pick.push(k);} if(pick.length&&A.runCall(id,pick)) n.calls++; }
-        const o=A.checkOptions(c).filter(o=>o.ok); if(!c.pitch&&o.length&&(c.R.team+c.R.market+c.R.traction)/3>5.6&&rnd()<0.8){ A.invest(id,o[Math.min(1,o.length-1)].amt); n.invests++; } } }
+        const o=A.checkOptions(c).filter(o=>o.ok); if(!c.pitch&&o.length&&(c.R.team+c.R.market+c.R.traction)/3>5.6&&rnd()<0.8){ A.sendTermSheet(id,o[Math.min(1,o.length-1)].amt); A.closeDeal(id); n.invests++; } } }
     for(const p of [...G.pending]){ if(!(opt.autoPro&&p.type==='prorata')) n.decisions++; const c=A.byId(p.cid); if(p.type!=='prorata'&&rnd()<0.5&&A.updateCall(p.cid)) n.updates++; A.decide(p.pid,p.type==='prorata'?(rnd()<0.7?'full':'pass'):(rnd()<0.6?'accept':'decline')); }
     for(const c of G.companies) if(c.owned&&c.status==='alive'&&c.crisis&&G.hours>=3){ A.doSupport(c.id,c.crisis.fix); n.support++; }
     // one turn card per ended quarter while investing; in the harvest the game fast-forwards to the next decision
@@ -34,7 +34,7 @@ const keysN=Object.keys(runs[0]); const avg={}; keysN.forEach(k=>avg[k]=runs.red
 console.log('\n=== '+label+' ===\nPART 1: what a class session contains (300 games, two-partner team, average per game)');
 console.log(Object.entries(avg).map(([k,v])=>`  ${k.padEnd(10)} ${v.toFixed(1)}`).join('\n'));
 // Part 2: seconds per action [fast, typical, careful] — estimates, not measurements
-const T={walkthrough:[60,120,210],lobbies:[6,10,20],pitches:[20,40,75],calls:[25,45,75],invests:[8,15,25],turns:[4,8,15],decisions:[10,20,40],updates:[8,15,25],support:[8,15,25],events:[3,6,12],lessons:[12,25,50],endgame:[60,150,300],quarterOverhead:[8,20,40]};
+const T={walkthrough:[60,120,210],lobbies:[6,10,20],pitches:[20,40,75],calls:[25,45,75],invests:[20,35,60] /* term sheet + reading the diligence report */,turns:[4,8,15],decisions:[10,20,40],updates:[8,15,25],support:[8,15,25],events:[3,6,12],lessons:[12,25,50],endgame:[60,150,300],quarterOverhead:[8,20,40]};
 if(opt.T) Object.assign(T,opt.T);
 const persona=[[0.3,0],[0.5,1],[0.2,2]];
 function lognorm(m,sd){ const u=Math.max(rnd(),1e-9),v=rnd(); return m*Math.exp(sd*Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)-sd*sd/2); }

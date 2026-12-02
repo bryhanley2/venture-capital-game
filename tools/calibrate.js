@@ -1,12 +1,13 @@
 // Calibration harness: plays hundreds of funds with three bot strategies and compares the
 // results to the benchmarks in index.html. Usage: node tools/calibrate.js [index.html] [nSeeds]
+// DD=1 / DD=walk play deals through term sheets (walk = drop red-flag deals).
 // Override tuning knobs without editing the game: CAL='{stepBase:0.05}' node tools/calibrate.js
 const fs=require('fs'), vm=require('vm');
 const file=process.argv[2]||require('path').join(__dirname,'..','index.html'), N=+process.argv[3]||300;
 const html=fs.readFileSync(file,'utf8');
 const src=html.slice(html.indexOf('// ENGINE START'),html.indexOf('// ENGINE END'));
 const ctx={Math,console,Object,JSON,String,Number,Array,Infinity,isFinite}; vm.createContext(ctx);
-vm.runInContext(src+(process.env.CAL?`\n;Object.assign(CAL,${process.env.CAL});`:"")+'\n;this.api={skipYear,yearly:()=>!!(MODES[G.mode].yearly&&G.q>=INVEST_QS),newGame,byId,checkOptions,invest,decide,endQuarter,doSupport,runCall,valueOf,settle,get G(){return G}};',ctx);
+vm.runInContext(src+(process.env.CAL?`\n;Object.assign(CAL,${process.env.CAL});`:"")+'\n;this.api={skipYear,yearly:()=>!!(MODES[G.mode].yearly&&G.q>=INVEST_QS),newGame,byId,checkOptions,invest,sendTermSheet,closeDeal,walkAway,decide,endQuarter,doSupport,runCall,valueOf,settle,get G(){return G}};',ctx);
 const A=ctx.api;
 let rngS=1; const rnd=()=>{rngS=(rngS*16807)%2147483647;return rngS/2147483647};
 const STRATS={
@@ -24,7 +25,9 @@ for(const [name,S] of Object.entries(STRATS)){
     A.newGame({fund:'F',diff:process.env.DIFF||'normal',mode:process.env.MODE||'class',thesis:'Generalist',gp:0.01,seed:String(s)});
     const G=A.G;
     while(!G.over){
-      for(const id of [...G.deals]){const c=A.byId(id); if(!S.pick(c)) continue; const o=A.checkOptions(c).filter(o=>o.ok); if(o.length) A.invest(id,o[Math.min(S.size,o.length-1)].amt);}
+      for(const id of [...G.deals]){const c=A.byId(id); if(!S.pick(c)) continue; const o=A.checkOptions(c).filter(o=>o.ok); if(!o.length) continue; const amt=o[Math.min(S.size,o.length-1)].amt;
+        // DD=1 routes deals through term sheets and confirmatory diligence; DD=walk also walks away on any red flag
+        if(!process.env.DD) A.invest(id,amt); else { A.sendTermSheet(id,amt); if(process.env.DD==='walk'&&c.ts.red) A.walkAway(id); else A.closeDeal(id); }}
       for(const p of [...G.pending]){const c=A.byId(p.cid); A.decide(p.pid,p.type==='prorata'?S.fol(c):(S.bridge(c)?'accept':'decline'));}
       if(S.support) for(const c of G.companies) if(c.owned&&c.status==='alive'&&c.crisis) A.doSupport(c.id,c.crisis.fix);
       if(A.yearly()) A.skipYear(); else A.endQuarter();   // class sessions play the harvest a year at a time

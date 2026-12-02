@@ -595,6 +595,23 @@ details summary{cursor:pointer;font-weight:600}
 .qg-h{font-size:.8rem;font-weight:600;color:var(--muted)}
 .q .qh{margin-left:8px;font-size:.72rem;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:3px;padding:0 4px}
 .updnote{font-size:.86rem;background:var(--accent-soft);border-left:3px solid var(--accent);border-radius:0 5px 5px 0;padding:6px 10px}
+/* ---- Diligence report ---- */
+.dd{display:grid;gap:12px}
+.dd-list{list-style:none;margin:0;padding:0;display:grid;gap:0;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.dd-list li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;padding:10px 12px;border-top:1px solid var(--line);font-size:.88rem}
+.dd-list li:first-child{border-top:0}
+.dd-list b{font-weight:600}
+.dd-w{margin-left:8px;font-size:.74rem;font-weight:600;padding:1px 6px;border-radius:3px}
+.dd-list p{margin-top:2px;color:var(--ink)}
+.dd-i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:.8rem;font-weight:700}
+.dd-good .dd-i{background:var(--good-soft);color:var(--good)} .dd-good .dd-w{background:var(--good-soft);color:var(--good)}
+.dd-warn .dd-i{background:var(--warn-soft);color:var(--warn)} .dd-warn .dd-w{background:var(--warn-soft);color:var(--warn)}
+.dd-bad{background:color-mix(in srgb,var(--bad-soft) 45%,transparent)} .dd-bad .dd-i{background:var(--bad);color:var(--card)} .dd-bad .dd-w{background:var(--bad-soft);color:var(--bad)}
+.dd-skip{color:var(--muted)} .dd-skip .dd-i{border:1px dashed var(--line);color:var(--muted)} .dd-skip .dd-w{border:1px dashed var(--line);color:var(--muted)} .dd-skip p{color:var(--muted)!important}
+.dd-sum{font-size:.9rem;font-weight:500}
+.dd-acts{flex-wrap:wrap}
+@media (prefers-reduced-motion:no-preference){.dd-list li{animation:ddIn .35s ease-out both}.dd-list li:nth-child(2){animation-delay:.08s}.dd-list li:nth-child(3){animation-delay:.16s}.dd-list li:nth-child(4){animation-delay:.24s}.dd-list li:nth-child(5){animation-delay:.32s}.dd-list li:nth-child(6){animation-delay:.4s}.dd-list.still li{animation:none}}
+@keyframes ddIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 /* ---- Year-end review ---- */
 .sub-h{font-size:.8rem;font-weight:600;color:var(--muted);margin-top:4px}
 .rvt td{vertical-align:top;white-space:normal}
@@ -1092,7 +1109,7 @@ function newGame(o){
     gpPct, gpCommit, gpKept:GP_WEALTH-gpCommit, investable, gpShare:gpCommit/investable,
     lp:{called:0, fees:0, dist:0}, gp:{called:0, dist:0, carry:0}, lpFlows:[], hist:[],
     mode:MODES[o.mode]?o.mode:'class', get teach(){ return this.teachMode!=='off'; }, set teach(v){ this.teachMode=v?(this.teachMode==='off'?'play':this.teachMode):'off'; }, teachMode:['play','debrief','off'].includes(o.teachMode)?o.teachMode:(o.teach===false?'off':'play'), review:o.review==='quick'?'quick':'cards', lessonsSeen:[], lessonQ:[],
-    classCode:o.classCode||null, student:o.student||'', stats:{prorata:[0,0],bridge:[0,0],offer:[0,0],updates:0},
+    classCode:o.classCode||null, student:o.student||'', stats:{prorata:[0,0],bridge:[0,0],offer:[0,0],updates:0,termSheets:0,walks:0,retrades:0},
     team:TEAMS[o.team]?o.team:'duo', teamHours:(TEAMS[o.team]||TEAMS.duo).hours, callsMade:0, diligenceHours:0,
     q:0, cash:investable, hours:(TEAMS[o.team]||TEAMS.duo).hours,
     rate:D.rate, regime:D.start, rateHist:[D.rate], regimeHist:[D.start], shocks:[],
@@ -1195,6 +1212,7 @@ const heldPrice=c=>c.terms.heat==='hot'&&hasAccess(c);
 const closeWeek=c=>c.terms.heat==='hot'&&!hasAccess(c)?4:c.terms.close;
 const roundClosed=c=>!c.owned&&c.week>=closeWeek(c);
 function capAt(c,week){
+  if(c.lockCap) return c.lockCap;
   if(c.negCap) return c.negCap;
   if(heldPrice(c)) return c.terms.tr[0].cap;
   const t=c.terms.tr.find(t=>week<t.until)||c.terms.tr[c.terms.tr.length-1]; return t.cap;
@@ -1373,6 +1391,59 @@ function runCall(cid,keys){
 // company's underlying fundamentals and, for a bridge, its odds of recovery.
 function updateCall(cid){ const c=byId(cid); if(!c||G.hours<UPDATE_HOURS||c.updQ===G.q) return false; G.hours-=UPDATE_HOURS; c.updQ=G.q; G.stats.updates++; return true; }
 const fundamentals=c=>c.s>0.6?'Strong':c.s>0?'Solid':c.s>-0.6?'Mixed':'Weak';
+// ---------------------------------------------------------------------------
+// Term sheets and confirmatory diligence. Investing sends a term sheet, which locks the
+// price. The team then runs confirmatory diligence (CONF_HOURS team hours) across six
+// areas; with fewer hours left, it covers only what it has time for. The player closes,
+// renegotiates after a red flag, or walks away.
+// ---------------------------------------------------------------------------
+const CONF_HOURS = 3;
+const DD_AREAS = [
+  ['refs','References and team',c=>{ const a=answer(c,'refs'); const lv=c.flags.tension?'bad':c.F.team<5?'warn':'good';
+    return {lv,text:(c.flags.tension?'Two references describe friction between the cofounders over equity and roles. ':'')+a.quote}; }],
+  ['revenue','Revenue',c=>{ answer(c,'arr'); answer(c,'growth'); const M=c.metrics;
+    return c.flags.inflated?{lv:'bad',text:`The deck said ${fmt$(c.deck.arr)}. Verified ARR is ${fmt$(M.arr)}: the gap is signed contracts that are not live yet. Real growth is ${Math.round(M.growth)}%, not ${Math.round(c.deck.growth)}%.`}
+      :{lv:M.growth<25?'warn':'good',text:`Verified: ${fmt$(M.arr)} ARR, growing ${Math.round(M.growth)}% a year.`}; }],
+  ['cap','Cap table',c=>{ answer(c,'cap'); const M=c.metrics;
+    return c.flags.messy?{lv:'bad',text:`Founders hold only ${Math.round(M.capFounders)}% and about ${Math.round(M.safe)}% sits in uncapped SAFEs. Later investors will balk.`}
+      :{lv:'good',text:`Clean: founders hold ${Math.round(M.capFounders)}%, the option pool is ${Math.round(M.pool)}%.`}; }],
+  ['customers','Customers',c=>{ answer(c,'conc'); answer(c,'nrr'); const M=c.metrics;
+    return c.flags.concentration?{lv:'bad',text:`One customer is ${Math.round(M.conc)}% of revenue. Losing them would sink the company.`}
+      :{lv:M.nrr<95?'warn':'good',text:`Largest customer is ${Math.round(M.conc)}% of revenue; net retention is ${Math.round(M.nrr)}%.${M.nrr<95?' Customers are shrinking at renewal.':''}`}; }],
+  ['burn','Burn and runway',c=>{ answer(c,'burn'); answer(c,'cash'); const M=c.metrics, bm=burnMultiple(c);
+    const lv=c.flags.burnHeavy||M.runwayMo<9?'warn':'good';
+    return {lv,text:`Burning ${fmt$(M.burn)} a month with ${M.runwayMo} months of runway${bm!=null&&isFinite(bm)?`; burn multiple ${bm.toFixed(1)}x`:''}.${c.flags.burnHeavy?' They hired ahead of the round, so burn is about double the norm.':''}`}; }],
+  ['product','Technology and market',c=>{ const t=answer(c,'tech'), m=answer(c,'market');
+    return {lv:c.F.tech<4||c.F.market<4?'warn':'good',text:t.quote+' '+m.quote}; }],
+];
+function sendTermSheet(cid,amt){
+  const c=byId(cid); if(!c||c.owned||roundClosed(c)) return null;
+  const cap=capNow(c); c.lockCap=cap;
+  const paid=Math.min(G.hours,CONF_HOURS); G.hours-=paid; G.diligenceHours+=paid;
+  const n=paid>=CONF_HOURS?DD_AREAS.length:Math.floor(paid*2);
+  const areas=DD_AREAS.slice(0,n).map(([k,label,fn])=>({k,label,...fn(c)}));
+  c.ts={amt,cap,paid,areas,skipped:DD_AREAS.slice(n).map(a=>a[1]),red:areas.some(a=>a.lv==='bad'),retrade:null};
+  G.stats.termSheets=(G.stats.termSheets||0)+1;
+  teach('termsheet',{name:c.name,cap,red:c.ts.red});
+  return c.ts;
+}
+function closeDeal(cid){ const c=byId(cid); if(!c||!c.ts||c.owned) return; invest(c.id,c.ts.amt); c.ts.closed=true; }
+// Ask for a lower price after a red flag. Founders accept more often when demand is soft,
+// your reputation is good and the problem is real.
+function retrade(cid){
+  const c=byId(cid); if(!c||!c.ts||!c.ts.red||c.ts.retrade) return null;
+  const p=sig(3*(0.55-c.interest)+(G.rep-50)/20+0.8), ok=hashStr(G.seed+'|retrade|'+c.name)/4294967296<p;
+  c.ts.retrade=ok?'accepted':'declined'; G.stats.retrades=(G.stats.retrades||0)+1;
+  if(ok){ c.ts.cap=c.lockCap=c.ts.cap*0.75; addLog(`${c.founder} accepted a 25% lower price on ${c.name} after diligence.`,'good'); }
+  else { repChg(-1,`you tried to retrade ${c.name}.`); addLog(`${c.founder} refused to reopen terms on ${c.name}.`,'warn'); }
+  return ok;
+}
+function walkAway(cid){
+  const c=byId(cid); if(!c||!c.ts||c.owned) return;
+  c.ts.walked=true; c.lockCap=null; c.pitch='passed'; G.stats.walks=(G.stats.walks||0)+1;
+  if(!c.ts.red) repChg(-3,`you walked away from a signed term sheet with ${c.name} without a real reason.`);
+  else addLog(`Walked away from ${c.name} after diligence found a red flag.`,'info');
+}
 function burnMultiple(c){
   if(!(c.asked.includes('burn')&&c.asked.includes('arr')&&c.asked.includes('growth'))) return null;
   const M=c.metrics; const netNew=M.arr*M.growth/(100+M.growth); if(netNew<=0) return Infinity;
@@ -1919,6 +1990,9 @@ function reaction(c,kind,extra){
   const pickQ=a=>a[hashStr(c.name+kind)%a.length];
   const t={fund:['Thrilled to have you in. Let\u2019s build this.','You won\u2019t regret it. First board update is coming your way.','Done. Wiring instructions are in your inbox.'],
     pass:c.calls>=2?['We spent a lot of time on this. Wish we\u2019d heard no sooner.','That\u2019s a lot of calls for a no.']:c.calls===1?['Thanks for digging in. We\u2019ll prove you wrong.','Fair enough. We\u2019ll send you the Series A deck.']:['Understood. We\u2019ll keep you posted.','No problem. Maybe next round.'],
+    walk:c.ts&&c.ts.red?['Fair enough. We should have flagged that earlier.','Understood. We\u2019ll fix it before the next round.']:['You signed a term sheet and walked? People will hear about this.','We turned down other investors for you.'],
+    retradeNo:['We\u2019re not reopening terms. Close or walk.'],
+    retradeYes:['Fine. It\u2019s fair given what you found.'],
     refer:[`Thanks for the intro to ${extra}. That\u2019s generous of you.`,`An intro to ${extra}? We owe you one.`],
     lost:[`Sorry. ${extra} moved faster and we signed with them.`,`We needed an answer today. ${extra} gave us one.`]}[kind];
   return {who:c.founder.split(' ')[0], co:c.name, ini:initials(c.founder), text:pickQ(t), kind};
@@ -2212,6 +2286,8 @@ const LESSONS={
       :d.inThesis?`You backed ${d.name}, inside your ${d.thesis} thesis. That fit compounds: it is a clearer story for LPs, you can help the founder more, and it is easier to justify follow-on money later.`
       :`You backed ${d.name} in ${d.sector}, outside your ${d.thesis} thesis. Sometimes that is right, but it weakens the story you tell LPs and the help you can offer the founder.`,
     q:'Two strong deals, one check left. Should thesis fit or return potential decide?',f:FIELD['Thesis fit breaks ties']}),
+  termsheet:d=>({t:'Term sheets are not binding',b:`Your term sheet locked ${d.name}\u2019s price at ${fmt$(d.cap)}, but no money moves until confirmatory diligence is done. ${d.red?'Diligence found a red flag, so you can renegotiate or walk away without much damage to your name.':'This is when most of the real diligence happens: references, the cap table, customers and burn, checked against primary sources.'} Walking away without a real reason, or retrading for sport, gets around.`,
+    q:'When is it fair to change terms or walk away after signing a term sheet? What does the founder give up while you do diligence?',f:FIELD['Term sheet']}),
   verify:d=>({t:'Claims versus evidence',b:`On the call with ${d.name}: ${d.flag} Founders pitch their own numbers. Until a primary source confirms them, they are claims.`,
     q:'Which three facts would you insist on verifying before any seed check, and how would you verify them?',f:FIELD['Claims vs. evidence']}),
   markup:d=>({t:'Markups are not cash',b:`${d.name} raised at a ${d.step.toFixed(1)}x step-up, so your stake is now marked up on paper. Your TVPI rises, but no money has come back to LPs. That only happens at an exit, which is what DPI measures.`,
@@ -2239,7 +2315,7 @@ const LESSONS={
   offer:d=>({t:'Sell now or hold?',b:`A buyer offered ${fmt$(d.val)} for ${d.name}, about ${fmtX(d.x)} on your money. Holding out could produce a bigger outcome. But offers often do not come back, and a team that has been distracted by a sale loses momentum.`,
     q:'When an offer arrives, how do the fund’s incentives (cash back to LPs, timing, carry) differ from the founder’s?'}),
 };
-const LESSON_ORDER=['ownership','thesis','clock','verify','prorata','markup','bridge','powerlaw','pref','offer','lifecycle','carry','jcurve','network'];
+const LESSON_ORDER=['ownership','thesis','clock','termsheet','verify','prorata','markup','bridge','powerlaw','pref','offer','lifecycle','carry','jcurve','network'];
 // Field notes: the author's own takeaways from the Venture Institute (Decile Group, Cohort 7) and fund work.
 const AUTHOR='Bryan Hanley', AUTHOR_CRED='Venture Institute (Decile Group) Cohort 7 graduate and VC resident';
 const FIELD_NOTES=[
@@ -2299,7 +2375,7 @@ function tutSteps(){
   return [
     {t:'Your job', b:`You are the general partner of a new $50M seed fund. Over ten years you pick startups, decide who gets more of your money, and try to return as much as possible to your investors, the limited partners (LPs). You have ${iq} year${iq>1?'s':''} to make new investments; after that you only manage the companies you own${MODES[G?G.mode:'class'].yearly?', and the game moves a year at a time':''}.`,
      demo:`<div class="tut-flow"><div><b>Years 1–${iq}</b><span>Invest in new companies</span></div><div><b>Years ${iq+1}–10</b><span>Follow-ons, bridges and exits</span></div><div><b>Year 10</b><span>Results to your LPs</span></div></div>`},
-    {t:'Pitch day', b:`Each quarter, about ${n} founders pitch you one at a time. For each one you can pass, pass and refer the deal to another fund, take a diligence call, or invest. Numbers tagged “deck” come from the founder’s pitch and have not been checked. A diligence call asks up to three questions and verifies what you ask about. It costs your team\u2019s time: quick checks take 1 hour, deep dives like references take 3.`,
+    {t:'Pitch day', b:`Each quarter, about ${n} founders pitch you one at a time. For each one you can pass, pass and refer the deal to another fund, take a diligence call, or invest. Numbers tagged “deck” come from the founder’s pitch and have not been checked. A diligence call asks up to three questions and verifies what you ask about. Investing sends a term sheet: it locks your price, and then your team checks everything before money moves. It costs your team\u2019s time: quick checks take 1 hour, deep dives like references take 3.`,
      demo:`<div class="tut-demo"><div class="verdict-bar four"><button tabindex="-1"><span>Pass</span><kbd>P</kbd></button><button tabindex="-1"><span>Pass &amp; refer</span><kbd>R</kbd></button><button tabindex="-1"><span>Diligence call</span><kbd>D</kbd></button><button class="primary" tabindex="-1"><span>Invest</span><kbd>I</kbd></button></div><p class="tut-cap">Revenue (ARR) <b>$587K</b> <span class="tag">deck</span> &nbsp;·&nbsp; Monthly burn <span class="ask">ask</span> &nbsp;·&nbsp; References <span class="ask">ask · 3h</span></p></div>`},
     {t:'Price and time', b:`Rounds move while you think. A diligence call takes one to four weeks of calendar time, depending on how deep you go. In a hot round the price (the valuation cap) steps up every two weeks and the round can close without you. Your ownership is your check divided by that price, so paying twice as much means owning half as much. A close relationship with the lead investor holds your place at the first price.`,
      demo:`<div class="tut-demo"><div class="ladder hot"><div class="lad-bar"><span class="lad-seg" style="left:0;width:16.67%"><b>$10M</b></span><span class="lad-seg" style="left:16.67%;width:16.67%"><b>$14M</b></span><span class="lad-seg" style="left:33.33%;width:16.67%"><b>$20M</b></span><span class="lad-closed" style="left:50%;width:50%">closed</span><i class="lad-now" style="left:1.5%"></i></div><div class="lad-axis"><span>week 0</span><span>12</span></div></div><p class="tut-cap">$1M at a $10M cap buys 10%. At $20M, the same check buys 5%.</p></div>`},
@@ -2394,7 +2470,8 @@ function renderModal(){
         ${price>first?`<div class="flag warn"><b>You're paying up.</b> First close was ${fmt$(first)}. At ${fmt$(price)}, the same check buys ${pct(1-first/price,0)} less of the company.</div>`:c.negCap?`<p class="pref-note">You negotiated this cap down. The same check buys more of the company than the rest of the round gets.</p>`:''}`;})()}
       <div class="checks">${opts.map((o,i)=>`<button class="check ${sel===o?'on':''}" data-act="pickCheck" data-i="${i}" ${o.ok?'':'disabled'}><b>${o.label}</b><span>${fmt$(o.amt)} for ${pct(o.amt/(capNow(c)||c.post))} ownership${o.hotBlock?' · round is oversubscribed, no lead allocation':''}</span><span class="num">${o.ok?'':'n/a'}</span></button>`).join('')}</div>
       <p class="muted" style="font-size:.85rem">Dry powder after this check: <b class="num">${fmt$(after)}</b> (${pct(after/G.investable,0)} of investable capital). ${c.calls?'':'You haven\'t taken a diligence call on this company.'}</p>
-      <div class="mfoot"><button class="primary" data-act="confirmInvest" ${sel?'':'disabled'}>Wire ${sel?fmt$(sel.amt):''}</button></div>`;
+      <p class="hint">Sending a term sheet locks this price. Your team then runs confirmatory diligence (${CONF_HOURS} team hours; you have ${G.hours}) before any money moves${G.hours<CONF_HOURS?`. With ${G.hours} hour${G.hours===1?'':'s'} left, diligence will be rushed and skip some areas`:''}.</p>
+      <div class="mfoot"><button class="primary" data-act="confirmInvest" ${sel?'':'disabled'}>Send term sheet${sel?' · '+fmt$(sel.amt):''}</button></div>`;
   }
   if(M.type==='neg'){
     const c=byId(M.cid), cur=M.result?M.result.cur:capNow(c), R=M.result;
@@ -2423,6 +2500,21 @@ function renderModal(){
         ${C.f?`<div class="fnote"><b>Field note · ${AUTHOR}</b><p>${esc(C.f)}</p></div>`:''}
         <div class="lq"><b>For discussion</b><p>${esc(C.q)}</p></div>
         <div class="mfoot"><span class="muted" style="font-size:.8rem;margin-right:auto">Saved to your Notebook.</span><button class="primary" data-act="lessonOk">Got it</button></div></div>`; }
+  }
+  if(M.type==='report'){
+    const c=byId(M.cid), T=c.ts, R=T.retrade, pctOwn=T.amt/T.cap;
+    const icon={good:'✓',warn:'!',bad:'✕'}, word={good:'Clear',warn:'Watch',bad:'Red flag'};
+    body=`<div class="dd">
+      <div class="modal-h"><div><p class="eyebrow">Confirmatory diligence · ${T.paid} team hour${T.paid===1?'':'s'}${T.skipped.length?' · rushed':''}</p><h2>${esc(c.name)}</h2>
+        <p class="muted" style="font-size:.88rem">Term sheet signed: ${fmt$(T.amt)} at a ${fmt$(T.cap)} ${c.stage<2?'cap':'post-money valuation'} for ${pct(pctOwn)}. The price is locked; no money has moved yet.</p></div></div>
+      <ul class="dd-list${M.say?' still':''}">${T.areas.map(a=>`<li class="dd-${a.lv}"><span class="dd-i" aria-hidden="true">${icon[a.lv]}</span><div><b>${a.label}</b><span class="dd-w">${word[a.lv]}</span><p>${esc(a.text)}</p></div></li>`).join('')}
+        ${T.skipped.map(l=>`<li class="dd-skip"><span class="dd-i" aria-hidden="true">?</span><div><b>${l}</b><span class="dd-w">Not checked</span><p>Your team ran out of hours this quarter.</p></div></li>`).join('')}</ul>
+      ${R?`<div class="${R==='accepted'?'pref-note':'flag warn'}"><b>${esc(c.founder.split(' ')[0])}:</b> \u201c${esc(M.say||'')}\u201d ${R==='accepted'?`New price: ${fmt$(T.cap)}, so your check buys ${pct(T.amt/T.cap)}.`:''}</div>`:''}
+      <p class="dd-sum">${T.red?'Diligence found at least one red flag. You can close anyway, ask for better terms, or walk away without hurting your reputation.':T.skipped.length?'Nothing alarming in what your team checked, but some areas went unchecked.':'Nothing disqualifying. Walking away now would cost you with founders.'}</p>
+      <div class="mfoot dd-acts">
+        ${T.red&&!R?`<button data-act="ddRetrade">Ask for a 25% lower price</button>`:''}
+        <button class="ghost ${T.red?'':'danger'}" data-act="ddWalk">Walk away</button>
+        <button class="primary" data-act="ddClose">Close the deal · wire ${fmt$(Math.min(T.amt,G.cash))}</button></div></div>`;
   }
   if(M.type==='wrap') body=renderWrap(M);
   if(M.type==='events'&&G.events[M.i].t==='miss'){
@@ -2707,9 +2799,12 @@ const ACT={
   runCall:()=>{const M=G.modal; M.lines=runCall(M.cid,M.picked)},
   openInvest:d=>{const c=byId(+d.id); const opts=checkOptions(c); G.modal={type:'invest',cid:c.id,choice:Math.max(0,opts.findIndex(o=>o.ok))}},
   pickCheck:d=>{G.modal.choice=+d.i},
-  confirmInvest:()=>{const M=G.modal,c=byId(M.cid),o=checkOptions(c)[M.choice]; G.modal=null; if(o&&o.ok){ invest(c.id,o.amt); if(G.tab==='deals'&&G.stage==='pitch'&&G.deals[G.pitch]===c.id){ G.fx={t:'fund',id:c.id}; G.toast=reaction(c,'fund'); advancePitch(); } } },
+  confirmInvest:()=>{const M=G.modal,c=byId(M.cid),o=checkOptions(c)[M.choice]; G.modal=null; if(o&&o.ok&&sendTermSheet(c.id,o.amt)) G.modal={type:'report',cid:c.id}; },
+  ddClose:()=>{ const c=byId(G.modal.cid); G.modal=null; closeDeal(c.id); if(G.tab==='deals'&&G.stage==='pitch'&&G.deals[G.pitch]===c.id){ G.fx={t:'fund',id:c.id}; G.toast=reaction(c,'fund'); advancePitch(); } },
+  ddRetrade:()=>{ const c=byId(G.modal.cid); const ok=retrade(c.id); G.modal.say=reaction(c,ok?'retradeYes':'retradeNo').text; },
+  ddWalk:()=>{ const c=byId(G.modal.cid); G.modal=null; walkAway(c.id); if(G.tab==='deals'&&G.stage==='pitch'&&G.deals[G.pitch]===c.id){ G.toast=reaction(c,'walk'); G.fx={t:'pass',id:c.id}; advancePitch(); } },
   close:()=>{G.modal=null},
-  overlay:(d,el,e)=>{ if(e.target===el){ if(G.modal&&G.modal.type==='lesson') G.lessonQ.shift(); G.modal=null; } },
+  overlay:(d,el,e)=>{ if(e.target===el){ if(G.modal&&G.modal.type==='report') return; if(G.modal&&G.modal.type==='lesson') G.lessonQ.shift(); G.modal=null; } },
   decide:d=>decide(d.p,d.c),
   sup:d=>doSupport(+d.id,d.k),
   end:()=>{ if(G.pending.length||waitingFounders()){G.modal={type:'confirmEnd'};return;} const pq=G.q,pr=G.regime; if(yearlyHarvest()) skipYear(); else endQuarter(); markTurn(pq,pr); startQuarterUI(); showEvents(); window.scrollTo(0,0); },
@@ -2764,7 +2859,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='?'&&G&&!G.over&&!G.modal&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement&&document.activeElement.tagName)){ ACT.openTut(); render(); return; }
   if(e.key==='Enter'&&G&&G.modal&&G.modal.type==='turn'){ e.preventDefault(); ACT.turnGo(); render(); return; }
   if(e.key==='Escape'&&G&&G.modal&&G.modal.type==='turn'){ ACT.turnGo(); render(); return; }
-  if(e.key==='Escape'&&G&&G.modal){ if(G.modal.type==='lesson') G.lessonQ.shift(); G.modal=null;render();}
+  if(e.key==='Escape'&&G&&G.modal){ if(G.modal.type==='report') return; if(G.modal.type==='lesson') G.lessonQ.shift(); G.modal=null;render();}
   if(G&&G.modal&&G.modal.type==='wrap'&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){ ACT.wrapGo({d:e.key==='ArrowRight'?1:-1}); render(); }
   if(!G||G.modal||G.over||G.tab!=='deals'||G.q>=INVEST_QS||e.metaKey||e.ctrlKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(document.activeElement&&document.activeElement.tagName)) return;
   const k=e.key.toLowerCase();
@@ -2809,7 +2904,7 @@ function resultPayload(){
     tv:r4(R.tvpi),ir:r4(R.netIrr),dp:r4(R.dpi),mo:r4(R.moic),gi:r4(R.irr),
     co:own.length,ex:own.filter(c=>c.status==='exited').length,dd:own.filter(c=>c.status==='dead').length,
     inv:Math.round(R.invested),ini:Math.round(initial),pm:r4(prem),lo:G.companies.filter(c=>c.pitch==='lost').length,
-    ng:own.filter(c=>c.negCap).length,tc:G.teachMode,rv:G.review,ca:G.callsMade,dh:G.diligenceHours,up:G.stats.updates,tm:G.team,
+    ng:own.filter(c=>c.negCap).length,tc:G.teachMode,rv:G.review,ts:G.stats.termSheets||0,wk:G.stats.walks||0,rt:G.stats.retrades||0,ca:G.callsMade,dh:G.diligenceHours,up:G.stats.updates,tm:G.team,
     pr:G.stats.prorata,br:G.stats.bridge,of:G.stats.offer,rp:Math.round(G.rep),ls:G.lessonsSeen.length,
     bd:(G.badges||[]).length,ts:r4(top/tot),cy:Math.round(R.carry),mi:G.startedAt?Math.round((Date.now()-G.startedAt)/60000):null};
 }
@@ -2821,7 +2916,7 @@ function parseResultCode(raw){
   if(!p||p.v!==1||typeof p.c!=='string') return {err:'the code could not be read'};
   const num=x=>typeof x==='number'&&isFinite(x)?x:null, pair=a=>Array.isArray(a)&&a.length===2?a.map(x=>num(x)||0):[0,0], str=(x,n)=>typeof x==='string'?x.slice(0,n):'';
   return {r:{v:1,c:str(p.c,20),n:str(p.n,40)||'Unnamed student',f:str(p.f,28),s:str(p.s,12),tv:num(p.tv),ir:num(p.ir),dp:num(p.dp),mo:num(p.mo),gi:num(p.gi),
-    co:num(p.co)||0,ex:num(p.ex)||0,dd:num(p.dd)||0,inv:num(p.inv)||0,ini:num(p.ini)||0,pm:num(p.pm),lo:num(p.lo)||0,ng:num(p.ng)||0,tc:['play','debrief','off'].includes(p.tc)?p.tc:'',rv:['cards','quick'].includes(p.rv)?p.rv:'',ca:num(p.ca)||0,dh:num(p.dh),up:num(p.up)||0,tm:typeof p.tm==='string'&&TEAMS[p.tm]?p.tm:'',
+    co:num(p.co)||0,ex:num(p.ex)||0,dd:num(p.dd)||0,inv:num(p.inv)||0,ini:num(p.ini)||0,pm:num(p.pm),lo:num(p.lo)||0,ng:num(p.ng)||0,tc:['play','debrief','off'].includes(p.tc)?p.tc:'',rv:['cards','quick'].includes(p.rv)?p.rv:'',ts:num(p.ts)||0,wk:num(p.wk)||0,rt:num(p.rt)||0,ca:num(p.ca)||0,dh:num(p.dh),up:num(p.up)||0,tm:typeof p.tm==='string'&&TEAMS[p.tm]?p.tm:'',
     pr:pair(p.pr),br:pair(p.br),of:pair(p.of),rp:num(p.rp),ls:num(p.ls)||0,bd:num(p.bd)||0,ts:num(p.ts),cy:num(p.cy)||0,mi:num(p.mi)}, id:m[2]+'-'+hashStr(m[1]).toString(36)};
 }
 
@@ -2963,8 +3058,8 @@ function renderClass(C){
 }
 function classCsv(C){
   const rs=INST.results[C.code]||[], q=v=>{ const s=v==null?'':String(v); return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; };
-  const head=['student','fund','net_tvpi','net_irr','net_dpi','gross_moic','gross_irr','companies','exits','shutdowns','invested','first_checks','follow_on_share','price_vs_first_close','rounds_lost','negotiated_caps','teaching_moments_setting','year_end_review','diligence_calls','diligence_hours','update_calls','prorata_taken','prorata_passed','bridges_funded','bridges_declined','offers_sold','offers_held','founder_rep','lessons','achievements','top_company_share','carry','minutes'];
-  const rows=rs.map(r=>[r.n,r.f,r.tv,r.ir,r.dp,r.mo,r.gi,r.co,r.ex,r.dd,r.inv,r.ini,foShare(r),r.pm,r.lo,r.ng,r.tc,r.rv,r.ca,r.dh,r.up,r.pr[0],r.pr[1],r.br[0],r.br[1],r.of[0],r.of[1],r.rp,r.ls,r.bd,r.ts,r.cy,r.mi]);
+  const head=['student','fund','net_tvpi','net_irr','net_dpi','gross_moic','gross_irr','companies','exits','shutdowns','invested','first_checks','follow_on_share','price_vs_first_close','rounds_lost','negotiated_caps','teaching_moments_setting','year_end_review','term_sheets','walked_away','retrades','diligence_calls','diligence_hours','update_calls','prorata_taken','prorata_passed','bridges_funded','bridges_declined','offers_sold','offers_held','founder_rep','lessons','achievements','top_company_share','carry','minutes'];
+  const rows=rs.map(r=>[r.n,r.f,r.tv,r.ir,r.dp,r.mo,r.gi,r.co,r.ex,r.dd,r.inv,r.ini,foShare(r),r.pm,r.lo,r.ng,r.tc,r.rv,r.ts,r.wk,r.rt,r.ca,r.dh,r.up,r.pr[0],r.pr[1],r.br[0],r.br[1],r.of[0],r.of[1],r.rp,r.ls,r.bd,r.ts,r.cy,r.mi]);
   return [head,...rows].map(r=>r.map(q).join(',')).join('\n');
 }
 async function copyText(t,flag,target){ try{ await navigator.clipboard.writeText(t); target.copied=flag; }catch(e){ target.copied=''; const ta=document.getElementById('codeBox')||document.getElementById('instrText'); if(ta&&ta.select) ta.select(); } render(); }
