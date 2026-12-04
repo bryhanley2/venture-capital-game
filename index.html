@@ -612,6 +612,33 @@ details summary{cursor:pointer;font-weight:600}
 .dd-acts{flex-wrap:wrap}
 @media (prefers-reduced-motion:no-preference){.dd-list li{animation:ddIn .35s ease-out both}.dd-list li:nth-child(2){animation-delay:.08s}.dd-list li:nth-child(3){animation-delay:.16s}.dd-list li:nth-child(4){animation-delay:.24s}.dd-list li:nth-child(5){animation-delay:.32s}.dd-list li:nth-child(6){animation-delay:.4s}.dd-list.still li{animation:none}}
 @keyframes ddIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+/* ---- Cinematic presentation: each scene's parts arrive in sequence, once per scene ---- */
+@media (prefers-reduced-motion:no-preference){
+  .cine .beat{animation:beatIn .62s cubic-bezier(.16,1,.3,1) both;animation-delay:var(--bd,0s)}
+  .cine .beat.pop{animation:beatPop .7s cubic-bezier(.3,1.4,.5,1) both;animation-delay:var(--bd,0s)}
+  .cine .beat.slam{animation:beatSlam .8s cubic-bezier(.2,1,.3,1) both;animation-delay:var(--bd,0s)}
+  .cine .tline.beat .them,.cine .tline.beat .data,.cine .tline.beat .flag{animation:beatIn .5s cubic-bezier(.16,1,.3,1) both;animation-delay:calc(var(--bd,0s) + .35s)}
+  .cine .overlay.m-in{animation:ovIn .35s ease-out both}
+  .cine .overlay.m-in>.modal{animation:modIn .55s cubic-bezier(.2,1.2,.35,1) both}
+  .cine svg.chart.draw .rate,.cine svg.chart.draw .jc-line{animation:draw 1.4s cubic-bezier(.45,0,.2,1) both;animation-delay:var(--bd,0s)}
+  .cine svg.chart.draw .jc-area{animation:fadeIn .8s ease-out both;animation-delay:calc(var(--bd,0s) + .9s)}
+  .cine .hm.pulse{animation:hmPulse 1.1s ease-out}
+  .cine .tomb.bad.fx-on{animation:shake .5s .45s both}
+  .cine .tomb.great .tomb-big b,.cine .tomb.good .tomb-big b{text-shadow:0 0 22px color-mix(in srgb,var(--good) 55%,transparent)}
+  .spark{position:absolute;left:50%;top:50%;width:9px;height:9px;border-radius:2px;pointer-events:none;background:var(--c);animation:spark 1.1s cubic-bezier(.15,.8,.3,1) both;animation-delay:var(--sd)}
+}
+.tomb-big{position:relative}
+@keyframes beatIn{from{opacity:0;transform:translateY(22px) scale(.98);filter:blur(5px)}to{opacity:1;transform:none;filter:none}}
+@keyframes beatPop{0%{opacity:0;transform:scale(.55)}60%{opacity:1;transform:scale(1.07)}100%{opacity:1;transform:none}}
+@keyframes beatSlam{0%{opacity:0;transform:scale(1.7);filter:blur(10px)}55%{opacity:1;filter:none}75%{transform:scale(.97)}100%{opacity:1;transform:none}}
+@keyframes ovIn{from{opacity:0}to{opacity:1}}
+@keyframes modIn{from{opacity:0;transform:translateY(44px) scale(.9)}to{opacity:1;transform:none}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes hmPulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 45%,transparent);border-radius:8px}100%{box-shadow:0 0 0 16px transparent;border-radius:8px}}
+@keyframes shake{0%,100%{transform:none}20%{transform:translateX(-9px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
+@keyframes spark{0%{opacity:1;transform:translate(-50%,-50%) scale(.4)}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) rotate(var(--r)) scale(1)}}
+
 /* ---- Year-end review ---- */
 .sub-h{font-size:.8rem;font-weight:600;color:var(--muted);margin-top:4px}
 .rvt td{vertical-align:top;white-space:normal}
@@ -1108,7 +1135,7 @@ function newGame(o){
     seed:String(o.seed), diff:o.diff, D, thesis:o.thesis, fundName:o.fund||'Fund I',
     gpPct, gpCommit, gpKept:GP_WEALTH-gpCommit, investable, gpShare:gpCommit/investable,
     lp:{called:0, fees:0, dist:0}, gp:{called:0, dist:0, carry:0}, lpFlows:[], hist:[],
-    mode:MODES[o.mode]?o.mode:'class', get teach(){ return this.teachMode!=='off'; }, set teach(v){ this.teachMode=v?(this.teachMode==='off'?'play':this.teachMode):'off'; }, teachMode:['play','debrief','off'].includes(o.teachMode)?o.teachMode:(o.teach===false?'off':'play'), review:o.review==='quick'?'quick':'cards', lessonsSeen:[], lessonQ:[],
+    mode:MODES[o.mode]?o.mode:'class', get teach(){ return this.teachMode!=='off'; }, set teach(v){ this.teachMode=v?(this.teachMode==='off'?'play':this.teachMode):'off'; }, teachMode:['play','debrief','off'].includes(o.teachMode)?o.teachMode:(o.teach===false?'off':'play'), review:o.review==='quick'?'quick':'cards', motion:o.motion==='calm'?'calm':'cine', lessonsSeen:[], lessonQ:[],
     classCode:o.classCode||null, student:o.student||'', stats:{prorata:[0,0],bridge:[0,0],offer:[0,0],updates:0,termSheets:0,walks:0,retrades:0},
     team:TEAMS[o.team]?o.team:'duo', teamHours:(TEAMS[o.team]||TEAMS.duo).hours, callsMade:0, diligenceHours:0,
     q:0, cash:investable, hours:(TEAMS[o.team]||TEAMS.duo).hours,
@@ -1749,7 +1776,7 @@ function pct(x,d=1){return (x*100).toFixed(d)+'%'}
 // ---------------------------------------------------------------------------
 const app=document.getElementById('app');
 const randomSeed=()=>String(Math.floor(10000+Math.random()*89999));
-let START={fund:'Fund I',diff:'normal',team:'duo',mode:'class',teach:true,teachMode:'play',review:'cards',tutorial:true,thesis:'Generalist',gp:0.01,seed:randomSeed()};
+let START={fund:'Fund I',diff:'normal',team:'duo',mode:'class',teach:true,teachMode:'play',review:'cards',motion:'cine',tutorial:true,thesis:'Generalist',gp:0.01,seed:randomSeed()};
 const esc=s=>String(s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 
 function momentumLabel(c){
@@ -1785,6 +1812,8 @@ function renderJoin(){ return `
 `; }
 const TEACH_OPTS=[['play','During play'],['debrief','After the game'],['off','Off']];
 const REVIEW_OPTS=[['cards','One at a time'],['quick','Quick review']];
+const MOTION_OPTS=[['cine','Cinematic'],['calm','Calm']];
+const MOTION_HINT={cine:'Screens build in sequence: numbers count up, charts draw, exits land with a burst. Built for keeping a room engaged.',calm:'Screens appear at once with only small transitions. Faster to scan; good for students replaying a fund.'};
 const TEACH_LABEL={play:'teaching moments during play',debrief:'teaching moments after the game',off:'no teaching moments'};
 function seg(name,opts,cur,act){
   return `<div class="seg" role="radiogroup" aria-label="${name}">${opts.map(([k,l])=>`<button class="${cur===k?'on':''}" role="radio" aria-checked="${cur===k}" data-act="${act}" data-k="${k}">${l}</button>`).join('')}</div>`;
@@ -1814,6 +1843,7 @@ ${START.cls?renderClassSetup():renderJoin()+`
         <p class="hint">${M.blurb}</p>
         <p class="sub-h">Teaching moments</p>${seg('Teaching moments',TEACH_OPTS,START.teachMode,'pickTeach')}
         ${MODES[START.mode].yearly?`<p class="sub-h">Year-end decisions</p>${seg('Year-end decisions',REVIEW_OPTS,START.review,'pickReview')}`:''}
+        <p class="sub-h">Presentation</p>${seg('Presentation',MOTION_OPTS,START.motion,'pickMotion')}<p class="hint">${MOTION_HINT[START.motion]}</p>
         <label class="teachopt" for="tutChk"><input type="checkbox" id="tutChk" data-act="toggleTut" ${START.tutorial?'checked':''}> Start with a short walkthrough of how to play</label></div></div>
       <div class="step"><span class="sn">2</span><div class="sb"><h3>Market and team</h3>
         ${seg('Market conditions',Object.entries(DIFFS).map(([k,d])=>[k,d.label]),START.diff,'pickDiff')}
@@ -1878,7 +1908,8 @@ function renderHeader(){
 function hudDeltas(){
   if(!G||G.over) return; const S=settle(), now={cash:G.cash,tvpi:liveStats().invested?S.tvpi:null,rep:G.rep}, prev=G.hudPrev;
   G.hudPrev=now; if(!prev) return;
-  const add=(key,txt,up)=>{ const el=document.querySelector(`[data-hud="${key}"]`); if(!el) return; const d=document.createElement('span'); d.className='delta '+(up?'up':'down'); d.textContent=txt; el.appendChild(d); };
+  const add=(key,txt,up)=>{ const el=document.querySelector(`[data-hud="${key}"]`); if(!el) return; const d=document.createElement('span'); d.className='delta '+(up?'up':'down'); d.textContent=txt; el.appendChild(d);
+    if(cineOn()){ el.classList.add('pulse'); const b=el.querySelector('b.num'); const f={cash:prev.cash/1e6,tvpi:prev.tvpi,rep:prev.rep}[key]; if(b&&f!=null&&key!=='cash') countUp(b,0,Math.max(0,f)); } };
   if(Math.abs(now.cash-prev.cash)>=1e3) add('cash',(now.cash>prev.cash?'+':'−')+fmt$(Math.abs(now.cash-prev.cash)),now.cash>prev.cash);
   if(now.tvpi!=null&&prev.tvpi!=null&&Math.abs(now.tvpi-prev.tvpi)>=0.01) add('tvpi',(now.tvpi>prev.tvpi?'+':'−')+Math.abs(now.tvpi-prev.tvpi).toFixed(2)+'x',now.tvpi>prev.tvpi);
   if(Math.abs(now.rep-prev.rep)>=1) add('rep',(now.rep>prev.rep?'+':'−')+Math.round(Math.abs(now.rep-prev.rep)),now.rep>prev.rep);
@@ -2586,7 +2617,7 @@ function renderSubmit(){
     <textarea id="codeBox" readonly rows="3" spellcheck="false">${esc(resultCode())}</textarea>
     <div><button class="primary" data-act="copyResult">${G.copied==='res'?'Copied ✓':'Copy result code'}</button></div></section>`;
 }
-function challengeCode(){ return classCodeFor({seed:G.seed,mode:G.mode,diff:G.diff,thesis:G.thesis,gp:G.gpPct,teachMode:G.teachMode,review:G.review,team:G.team}); }
+function challengeCode(){ return classCodeFor({seed:G.seed,mode:G.mode,diff:G.diff,thesis:G.thesis,gp:G.gpPct,teachMode:G.teachMode,review:G.review,motion:G.motion,team:G.team}); }
 function shareLink(){
   return '#ch-'+challengeCode()+'-'+Math.max(1,Math.round(G.result.tvpi*100));
 }
@@ -2740,10 +2771,74 @@ function renderEnd(){
   </main>`;
 }
 
+
+// ---- Stage direction (Cinematic presentation) ----
+// Every action re-renders the page, so entrances are keyed to the scene: they play when the
+// tab, quarter, founder, modal or slide changes, never when a click redraws the same screen.
+const DIR={tab:'',modal:'',held:false};
+const BEATS='h1,h2,.eyebrow,.lede,.kpi,.card:not(.pitch):not(.modal),.pitch-h,.hotbar,.opener,.dsec,.pcol,.verdict-bar,.lineup,.legend-line,.tline,.flag,.whero,.wstat,.wline,.wverdict,.wbar,.tomb-kind,.tomb-big,blockquote,.tablewrap,.section-h,.glance,.decision,.mfoot,svg.chart,.lobby-mkt,.lobby-ref,.lobby-res,.row,.pref-note,.challenge,.fnote,.lb,.turn-wx,.turn-next,.qgroup,.step';
+const SEQ='.score,.tiles,.mk,.port,.grid,.pitch,.pitch-cols,.transcript,.decisions,.stage,.lobby,.wrapup,.setup';
+const SKIP='.pitch-ghost,.lobby-cards,.dd-list,.turn-news,.toast,.hud,.tabs,.legend';
+const SLAM='h1.verdict,.turn-when,.whero';
+const POP='.kpi.hero,.tomb-big,.wstat';
+const COUNT='.kpi b,.whero b,.wstat b,.tomb-big b';
+function cineOn(){ try{ return !!G&&G.motion!=='calm'&&!matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return !!G&&G.motion!=='calm'; } }
+function direct(){
+  const on=cineOn(); document.body.classList.toggle('cine',on);
+  if(!G){ DIR.tab=DIR.modal=''; return; }
+  const M=G.modal;
+  const tabKey=G.over?'end':[G.tab,G.q,G.tab==='deals'?G.stage+(G.stage==='pitch'?':'+G.pitch:''):''].join('|');
+  const modalKey=M?[M.type,M.i,M.cid,M.lines?'notes':'',M.type==='lesson'&&G.lessonQ[0]?G.lessonQ[0].key:''].join('|'):'';
+  const tabNew=tabKey!==DIR.tab, modalNew=!!M&&modalKey!==DIR.modal;
+  DIR.tab=tabKey; DIR.modal=modalKey;
+  if(!on) return;
+  // A scene that changes under a modal (a new quarter under its turn card) waits to build until the modal closes.
+  if(tabNew&&M) DIR.held=true;
+  else if(tabNew||(DIR.held&&!M)){ DIR.held=false; stageIn(document.querySelector(G.over?'main.end':'main.game'),document.querySelector('.pitch-ghost')?.4:0); }
+  if(modalNew){ const o=document.querySelector('.overlay'); if(o){ o.classList.add('m-in'); stageIn(o.querySelector('.modal'),.18); fxModal(o); } }
+}
+function stageIn(root,base=0){
+  if(!root) return; const picked=[];
+  root.querySelectorAll(BEATS).forEach(el=>{
+    if(el.matches(SEQ)||el.closest(SKIP)||el.closest('.beat')) return;
+    if(el.matches('svg.chart')) prepDraw(el);
+    picked.push(el);
+  });
+  let i=0, t=0;
+  picked.forEach(el=>{
+    // Transcript lines arrive like a conversation; everything else in a quick cascade.
+    const step=el.matches('.tline')?.55:.07; const d=base+t; t+=i<16?step:.02; i++;
+    el.classList.add('beat'); if(el.matches(SLAM)) el.classList.add('slam'); else if(el.matches(POP)) el.classList.add('pop');
+    el.style.setProperty('--bd',d.toFixed(2)+'s');
+    (el.matches(COUNT)?[el]:[...el.querySelectorAll(COUNT)]).forEach(n=>countUp(n,d*1000+120));
+  });
+}
+function prepDraw(svg){ svg.classList.add('draw'); svg.querySelectorAll('.rate,.jc-line').forEach(l=>{ try{ const n=Math.ceil(l.getTotalLength()); l.style.strokeDasharray=n; l.style.strokeDashoffset=n; }catch(e){} }); }
+function fxModal(o){
+  const tomb=o.querySelector('.tomb');
+  if(!tomb) return;
+  if(tomb.classList.contains('bad')) tomb.classList.add('fx-on');
+  if(tomb.classList.contains('great')||tomb.classList.contains('good')){
+    const big=tomb.querySelector('.tomb-big'); if(!big) return; const n=tomb.classList.contains('great')?26:12;
+    const cols=['var(--good)','var(--accent)','var(--warn)'];
+    for(let k=0;k<n;k++){ const sp=document.createElement('i'); sp.className='spark'; sp.setAttribute('aria-hidden','true'); const a=k/n*Math.PI*2+(k%3)*.3, r=70+(k*37%60);
+      sp.style.cssText=`--dx:${(Math.cos(a)*r*1.6).toFixed(0)}px;--dy:${(Math.sin(a)*r).toFixed(0)}px;--r:${k*47%360}deg;--c:${cols[k%3]};--sd:${(.55+(k%5)*.03).toFixed(2)}s`; big.appendChild(sp); }
+  }
+}
+// Count a number up from zero to its final text ("$12.4M", "2.15x", "18.7%"), then restore the exact text.
+function countUp(el,delay=0,from=0){
+  if(el.children.length) return; const txt=el.textContent, m=txt.match(/^([^\d]*?)(\d[\d,]*(?:\.\d+)?)(.*)$/s); if(!m||txt.length>16) return;
+  const to=parseFloat(m[2].replace(/,/g,'')), dec=(m[2].split('.')[1]||'').length, comma=m[2].includes(',');
+  const show=v=>{ let s=v.toFixed(dec); if(comma) s=Number(s).toLocaleString('en-US',{minimumFractionDigits:dec,maximumFractionDigits:dec}); return m[1]+s+m[3]; };
+  el.textContent=show(from); const dur=900, t0=performance.now()+delay;
+  const tick=now=>{ if(!el.isConnected) return; const p=Math.min(1,Math.max(0,(now-t0)/dur)), e=1-Math.pow(1-p,3);
+    el.textContent=p>=1?txt:show(from+(to-from)*e); if(p<1) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+}
 function render(){
-  if(!G){ app.innerHTML=START.view==='inst'?renderInstructor():renderStart(); return; }
+  if(!G){ app.innerHTML=START.view==='inst'?renderInstructor():renderStart(); direct(); return; }
   if(!G.over&&!G.modal&&G.lessonQ&&G.lessonQ.length){ const L=G.lessonQ[0], C=LESSONS[L.key](L.d); G.lessonLog=G.lessonLog||{}; G.lessonLog[L.key]={t:C.t,b:C.b,qq:C.q,q:L.q,f:C.f}; G.modal={type:'lesson'}; }
-  if(G.over){ app.innerHTML=renderEnd()+renderModal(); if(typeof queueSave==='function') queueSave(); return; }
+  if(G.over){ app.innerHTML=renderEnd()+renderModal(); direct(); if(typeof queueSave==='function') queueSave(); return; }
   const nOwn=G.companies.filter(c=>c.owned&&(c.status==='alive'||c.status==='bridge')).length;
   const alerts=G.pending.length+G.companies.filter(c=>c.owned&&c.status==='alive'&&c.crisis).length;
   const tabs=[['deals',G.q<INVEST_QS?'Pitch day':'Deal flow',G.q<INVEST_QS?waitingFounders():0,false],['port','Portfolio',alerts||nOwn,alerts>0],['net','Network',0,false],['fund','LP view',0,false],['market','Market',0,false],['log','Notebook',G.lessonQ?0:0,false]];
@@ -2753,6 +2848,7 @@ function render(){
     <nav class="tabs" role="tablist">${tabs.map(([k,l,n,a])=>`<button class="tab ${G.tab===k?'on':''}" role="tab" aria-selected="${G.tab===k}" data-act="tab" data-k="${k}">${l}${n?`<span class="count ${a?'alert':''}">${n}</span>`:''}</button>`).join('')}</nav>
     ${views[G.tab]()}</main>`+renderModal();
   G.fx=null; G.toast=null;
+  direct();
   hudDeltas();
   if(typeof queueSave==='function') queueSave();
 }
@@ -2819,6 +2915,7 @@ const ACT={
   toggleTeach:()=>{START.teach=!START.teach},
   pickTeach:d=>{START.teachMode=d.k; START.teach=d.k!=='off';},
   pickReview:d=>{START.review=d.k},
+  pickMotion:d=>{START.motion=d.k},
   startPitches:()=>{ const f=byId(G.deals[0]); if(f&&f.terms) teach('ownership',{name:f.name,cap:f.terms.tr[0].cap}); G.stage='pitch'; G.pitch=Math.max(0,G.deals.findIndex(id=>undecided(byId(id)))); G.fx={t:'enter'}; window.scrollTo(0,0); },
   passDeal:d=>{ const c=byId(+d.id); passDeal(c.id,d.ref); G.toast=reaction(c,d.ref?'refer':'pass',d.ref?FUND_BY[d.ref].name:''); G.fx={t:'pass',id:c.id}; advancePitch(); window.scrollTo(0,0); },
   nextPitch:()=>{ const c=byId(G.deals[G.pitch]); if(c&&c.pitch==='lost'){ G.toast=reaction(c,'lost',c.lead?FUND_BY[c.lead].short:'Another fund'); G.fx={t:'lost',id:c.id}; } else G.fx={t:'enter'}; advancePitch(); window.scrollTo(0,0); },
@@ -2833,7 +2930,7 @@ const ACT={
   nativeShare:()=>{ try{ navigator.share({title:'Power Law Fund challenge',text:shareText(),url:shareLink()}).catch(()=>{}); }catch(e){} },
   askRestart:()=>{G.modal={type:'restart'}},
   restart:()=>{ G=null; clearSave(); START.hideResume=true; START.seed=randomSeed(); window.scrollTo(0,0); },
-  replay:()=>{ const o={fund:G.fundName,diff:G.diff,team:G.team,mode:G.mode,teachMode:G.teachMode,review:G.review,thesis:G.thesis,gp:G.gpPct,seed:G.seed,classCode:G.classCode,student:G.student}; newGame(o); startQuarterUI(); window.scrollTo(0,0); },
+  replay:()=>{ const o={fund:G.fundName,diff:G.diff,team:G.team,mode:G.mode,teachMode:G.teachMode,review:G.review,motion:G.motion,thesis:G.thesis,gp:G.gpPct,seed:G.seed,classCode:G.classCode,student:G.student}; newGame(o); startQuarterUI(); window.scrollTo(0,0); },
 };
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]'); if(!el) return;
@@ -2881,14 +2978,14 @@ const THESES=['Generalist',...SECTORS];
 const MODE_CH={class:'C',full:'F'}, DIFF_CH={easy:'B',normal:'N',hard:'R'}, TEAM_CH={solo:'1',duo:'2',platform:'3'};
 const CK='ABCDEFGHJKMNPQRSTUVWXYZ';
 const chk=str=>CK[hashStr('pl|'+str)%CK.length];
-function classCodeFor(o){ const body=String(o.seed).replace(/\D/g,'').slice(0,9)+'-'+MODE_CH[o.mode]+DIFF_CH[o.diff]+THESES.indexOf(o.thesis)+GP_OPTS.indexOf(o.gp)+({off:0,play:1,debrief:2}[o.teachMode||(o.teach===false?'off':'play')])+TEAM_CH[o.team||'duo']+(o.review==='quick'?1:0); return body+chk(body); }
+function classCodeFor(o){ const body=String(o.seed).replace(/\D/g,'').slice(0,9)+'-'+MODE_CH[o.mode]+DIFF_CH[o.diff]+THESES.indexOf(o.thesis)+GP_OPTS.indexOf(o.gp)+({off:0,play:1,debrief:2}[o.teachMode||(o.teach===false?'off':'play')])+TEAM_CH[o.team||'duo']+((o.review==='quick'?1:0)+(o.motion==='calm'?2:0)); return body+chk(body); }
 function parseClassCode(raw){
-  const m=String(raw||'').toUpperCase().replace(/[^0-9A-Z-]/g,'').match(/^(\d{3,9})-([CF])([BNR])([0-6])([0-3])([012])([123]?)([01]?)([A-Z])$/);
+  const m=String(raw||'').toUpperCase().replace(/[^0-9A-Z-]/g,'').match(/^(\d{3,9})-([CF])([BNR])([0-6])([0-3])([012])([123]?)([0-3]?)([A-Z])$/);
   if(!m) return null; const body=`${m[1]}-${m[2]}${m[3]}${m[4]}${m[5]}${m[6]}${m[7]}${m[8]}`; if(chk(body)!==m[9]) return null;
   const teachMode=['off','play','debrief'][+m[6]];
-  return {code:body+m[9],seed:m[1],mode:m[2]==='C'?'class':'full',diff:{B:'easy',N:'normal',R:'hard'}[m[3]],thesis:THESES[+m[4]],gp:GP_OPTS[+m[5]],teachMode,teach:teachMode!=='off',team:{'1':'solo','2':'duo','3':'platform'}[m[7]]||'duo',review:m[8]==='1'?'quick':'cards'};
+  return {code:body+m[9],seed:m[1],mode:m[2]==='C'?'class':'full',diff:{B:'easy',N:'normal',R:'hard'}[m[3]],thesis:THESES[+m[4]],gp:GP_OPTS[+m[5]],teachMode,teach:teachMode!=='off',team:{'1':'solo','2':'duo','3':'platform'}[m[7]]||'duo',review:(+m[8]||0)%2?'quick':'cards',motion:(+m[8]||0)>=2?'calm':'cine'};
 }
-const settingsLine=o=>`${MODES[o.mode].label} · ${DIFFS[o.diff].label} · ${TEAMS[o.team||'duo'].label} · ${o.thesis} thesis · GP commitment ${o.gp?pct(o.gp,0):'none'} · ${TEACH_LABEL[o.teachMode||(o.teach===false?'off':'play')]}${MODES[o.mode].yearly?` · ${o.review==='quick'?'quick year-end review':'year-end decisions one at a time'}`:''}`;
+const settingsLine=o=>`${MODES[o.mode].label} · ${DIFFS[o.diff].label} · ${TEAMS[o.team||'duo'].label} · ${o.thesis} thesis · GP commitment ${o.gp?pct(o.gp,0):'none'} · ${TEACH_LABEL[o.teachMode||(o.teach===false?'off':'play')]}${MODES[o.mode].yearly?` · ${o.review==='quick'?'quick year-end review':'year-end decisions one at a time'}`:''} · ${o.motion==='calm'?'calm':'cinematic'} presentation`;
 
 // Result codes: base64url JSON plus a checksum that catches typos and casual edits (not tampering-proof).
 function b64e(str){ return btoa(unescape(encodeURIComponent(str))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
@@ -2904,7 +3001,7 @@ function resultPayload(){
     tv:r4(R.tvpi),ir:r4(R.netIrr),dp:r4(R.dpi),mo:r4(R.moic),gi:r4(R.irr),
     co:own.length,ex:own.filter(c=>c.status==='exited').length,dd:own.filter(c=>c.status==='dead').length,
     inv:Math.round(R.invested),ini:Math.round(initial),pm:r4(prem),lo:G.companies.filter(c=>c.pitch==='lost').length,
-    ng:own.filter(c=>c.negCap).length,tc:G.teachMode,rv:G.review,ts:G.stats.termSheets||0,wk:G.stats.walks||0,rt:G.stats.retrades||0,ca:G.callsMade,dh:G.diligenceHours,up:G.stats.updates,tm:G.team,
+    ng:own.filter(c=>c.negCap).length,tc:G.teachMode,rv:G.review,pz:G.motion||'cine',tsh:G.stats.termSheets||0,wk:G.stats.walks||0,rt:G.stats.retrades||0,ca:G.callsMade,dh:G.diligenceHours,up:G.stats.updates,tm:G.team,
     pr:G.stats.prorata,br:G.stats.bridge,of:G.stats.offer,rp:Math.round(G.rep),ls:G.lessonsSeen.length,
     bd:(G.badges||[]).length,ts:r4(top/tot),cy:Math.round(R.carry),mi:G.startedAt?Math.round((Date.now()-G.startedAt)/60000):null};
 }
@@ -2916,13 +3013,13 @@ function parseResultCode(raw){
   if(!p||p.v!==1||typeof p.c!=='string') return {err:'the code could not be read'};
   const num=x=>typeof x==='number'&&isFinite(x)?x:null, pair=a=>Array.isArray(a)&&a.length===2?a.map(x=>num(x)||0):[0,0], str=(x,n)=>typeof x==='string'?x.slice(0,n):'';
   return {r:{v:1,c:str(p.c,20),n:str(p.n,40)||'Unnamed student',f:str(p.f,28),s:str(p.s,12),tv:num(p.tv),ir:num(p.ir),dp:num(p.dp),mo:num(p.mo),gi:num(p.gi),
-    co:num(p.co)||0,ex:num(p.ex)||0,dd:num(p.dd)||0,inv:num(p.inv)||0,ini:num(p.ini)||0,pm:num(p.pm),lo:num(p.lo)||0,ng:num(p.ng)||0,tc:['play','debrief','off'].includes(p.tc)?p.tc:'',rv:['cards','quick'].includes(p.rv)?p.rv:'',ts:num(p.ts)||0,wk:num(p.wk)||0,rt:num(p.rt)||0,ca:num(p.ca)||0,dh:num(p.dh),up:num(p.up)||0,tm:typeof p.tm==='string'&&TEAMS[p.tm]?p.tm:'',
+    co:num(p.co)||0,ex:num(p.ex)||0,dd:num(p.dd)||0,inv:num(p.inv)||0,ini:num(p.ini)||0,pm:num(p.pm),lo:num(p.lo)||0,ng:num(p.ng)||0,tc:['play','debrief','off'].includes(p.tc)?p.tc:'',rv:['cards','quick'].includes(p.rv)?p.rv:'',pz:['cine','calm'].includes(p.pz)?p.pz:'',tsh:num(p.tsh)||0,wk:num(p.wk)||0,rt:num(p.rt)||0,ca:num(p.ca)||0,dh:num(p.dh),up:num(p.up)||0,tm:typeof p.tm==='string'&&TEAMS[p.tm]?p.tm:'',
     pr:pair(p.pr),br:pair(p.br),of:pair(p.of),rp:num(p.rp),ls:num(p.ls)||0,bd:num(p.bd)||0,ts:num(p.ts),cy:num(p.cy)||0,mi:num(p.mi)}, id:m[2]+'-'+hashStr(m[1]).toString(36)};
 }
 
 // Storage for the instructor: the page's shared database when this view has it (owner and
 // editors only, by the page's access rules), otherwise this browser's local storage.
-const INST={ready:false,kind:'local',db:null,canTeach:null,classes:[],sel:null,results:{},paste:'',form:{name:'',mode:'class',diff:'normal',team:'duo',teachMode:'play',review:'cards',thesis:'Generalist',gp:0.01,teach:true},msg:'',sort:'tv',copied:''};
+const INST={ready:false,kind:'local',db:null,canTeach:null,classes:[],sel:null,results:{},paste:'',form:{name:'',mode:'class',diff:'normal',team:'duo',teachMode:'play',review:'cards',motion:'cine',thesis:'Generalist',gp:0.01,teach:true},msg:'',sort:'tv',copied:''};
 const LKEY='pl-instructor-v1';
 const lread=()=>{ try{ return JSON.parse(localStorage.getItem(LKEY)||'{}'); }catch(e){ return {}; } };
 const lwrite=o=>{ try{ localStorage.setItem(LKEY,JSON.stringify(o)); return true; }catch(e){ return false; } };
@@ -2998,6 +3095,7 @@ function renderClassList(){
         <div class="sb"><h3>GP commitment</h3>${seg('GP commitment',GP_OPTS.map(x=>[String(x),x?pct(x,0):'None']),String(F.gp),'instGp')}</div>
         <div class="sb"><h3>Teaching moments</h3>${seg('Teaching moments',TEACH_OPTS,F.teachMode,'instTeachMode')}<p class="hint">${F.teachMode==='play'?'Cards appear as concepts come up. Adds about 5 minutes.':F.teachMode==='debrief'?'Cards are saved silently and shown after the game, ready for your debrief.':'No teaching cards.'}</p></div>
         ${MODES[F.mode].yearly?`<div class="sb"><h3>Year-end decisions</h3>${seg('Year-end decisions',REVIEW_OPTS,F.review,'instReview')}<p class="hint">${F.review==='quick'?'Each year\u2019s follow-ons, bridges and offers in one table with one-tap choices. Faster.':'Each decision as its own card with fuller context.'}</p></div>`:''}
+        <div class="sb"><h3>Presentation</h3>${seg('Presentation',MOTION_OPTS,F.motion||'cine','instMotion')}<p class="hint">${MOTION_HINT[F.motion||'cine']}</p></div>
         <p class="hint">Estimated median play time with these settings: <b>${estMinutes(F)} minutes</b>. To A/B test, create two classes that differ in one setting and compare them in your class list.</p>
         <p class="hint">Everyone in the class plays the same market and the same founders, so results are comparable.</p>
         <button class="primary cta" data-act="instCreate">Create class</button>
@@ -3058,8 +3156,8 @@ function renderClass(C){
 }
 function classCsv(C){
   const rs=INST.results[C.code]||[], q=v=>{ const s=v==null?'':String(v); return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; };
-  const head=['student','fund','net_tvpi','net_irr','net_dpi','gross_moic','gross_irr','companies','exits','shutdowns','invested','first_checks','follow_on_share','price_vs_first_close','rounds_lost','negotiated_caps','teaching_moments_setting','year_end_review','term_sheets','walked_away','retrades','diligence_calls','diligence_hours','update_calls','prorata_taken','prorata_passed','bridges_funded','bridges_declined','offers_sold','offers_held','founder_rep','lessons','achievements','top_company_share','carry','minutes'];
-  const rows=rs.map(r=>[r.n,r.f,r.tv,r.ir,r.dp,r.mo,r.gi,r.co,r.ex,r.dd,r.inv,r.ini,foShare(r),r.pm,r.lo,r.ng,r.tc,r.rv,r.ts,r.wk,r.rt,r.ca,r.dh,r.up,r.pr[0],r.pr[1],r.br[0],r.br[1],r.of[0],r.of[1],r.rp,r.ls,r.bd,r.ts,r.cy,r.mi]);
+  const head=['student','fund','net_tvpi','net_irr','net_dpi','gross_moic','gross_irr','companies','exits','shutdowns','invested','first_checks','follow_on_share','price_vs_first_close','rounds_lost','negotiated_caps','teaching_moments_setting','year_end_review','presentation','term_sheets','walked_away','retrades','diligence_calls','diligence_hours','update_calls','prorata_taken','prorata_passed','bridges_funded','bridges_declined','offers_sold','offers_held','founder_rep','lessons','achievements','top_company_share','carry','minutes'];
+  const rows=rs.map(r=>[r.n,r.f,r.tv,r.ir,r.dp,r.mo,r.gi,r.co,r.ex,r.dd,r.inv,r.ini,foShare(r),r.pm,r.lo,r.ng,r.tc,r.rv,r.pz,r.tsh,r.wk,r.rt,r.ca,r.dh,r.up,r.pr[0],r.pr[1],r.br[0],r.br[1],r.of[0],r.of[1],r.rp,r.ls,r.bd,r.ts,r.cy,r.mi]);
   return [head,...rows].map(r=>r.map(q).join(',')).join('\n');
 }
 async function copyText(t,flag,target){ try{ await navigator.clipboard.writeText(t); target.copied=flag; }catch(e){ target.copied=''; const ta=document.getElementById('codeBox')||document.getElementById('instrText'); if(ta&&ta.select) ta.select(); } render(); }
@@ -3068,7 +3166,7 @@ Object.assign(ACT,{
   openInst:()=>{ START.view='inst'; window.scrollTo(0,0); },
   instExit:()=>{ START.view=null; window.scrollTo(0,0); },
   instList:()=>{ INST.sel=null; INST.msg=''; INST.importMsg=''; },
-  instMode:d=>{ INST.form.mode=d.k; }, instTeachMode:d=>{ INST.form.teachMode=d.k; INST.form.teach=d.k!=='off'; }, instReview:d=>{ INST.form.review=d.k; }, instTeam:d=>{ INST.form.team=d.k; }, instDiff:d=>{ INST.form.diff=d.k; }, instGp:d=>{ INST.form.gp=+d.k; }, instTeach:()=>{ INST.form.teach=!INST.form.teach; },
+  instMode:d=>{ INST.form.mode=d.k; }, instTeachMode:d=>{ INST.form.teachMode=d.k; INST.form.teach=d.k!=='off'; }, instReview:d=>{ INST.form.review=d.k; }, instMotion:d=>{ INST.form.motion=d.k; }, instTeam:d=>{ INST.form.team=d.k; }, instDiff:d=>{ INST.form.diff=d.k; }, instGp:d=>{ INST.form.gp=+d.k; }, instTeach:()=>{ INST.form.teach=!INST.form.teach; },
   instCreate:()=>{ const F=INST.form, seed=randomSeed(), c={...F,name:(F.name||'').trim()||'Untitled class',seed,createdAt:Date.now()}; c.code=classCodeFor(c);
     instSaveClass(c).then(()=>{ INST.classes.unshift(c); INST.sel=c.code; INST.results[c.code]=[]; INST.form.name=''; INST.msg=''; render(); })
       .catch(()=>{ INST.msg='The class could not be saved. Check that you are signed in as the page owner, then try again.'; render(); }); },
@@ -3089,7 +3187,7 @@ Object.assign(ACT,{
   joinClass:()=>{ const c=parseClassCode(START.joinCode); const nm=(START.studentName||'').trim();
     if(!c){ START.joinMsg='That class code is not valid. Check it with your instructor; the last letter is a check letter, so one typo makes it fail.'; return; }
     if(!nm){ START.joinMsg='Enter your name so your instructor can match your result.'; return; }
-    START.cls=c; START.joinMsg=''; Object.assign(START,{seed:c.seed,mode:c.mode,diff:c.diff,thesis:c.thesis,gp:c.gp,teach:c.teach,teachMode:c.teachMode,review:c.review,team:c.team}); },
+    START.cls=c; START.joinMsg=''; Object.assign(START,{seed:c.seed,mode:c.mode,diff:c.diff,thesis:c.thesis,gp:c.gp,teach:c.teach,teachMode:c.teachMode,review:c.review,motion:c.motion||'cine',team:c.team}); },
   leaveClass:()=>{ START.cls=null; START.seed=randomSeed(); },
   copyResult:()=>{ copyText(resultCode(),'res',G); },
 });
