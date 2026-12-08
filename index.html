@@ -3,7 +3,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400..800;1,6..72,400..600&family=Libre+Franklin:ital,wght@0,400..700;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>
 /* Layout: a partner's desk. Sticky fund ticker on top, tabbed workspace below; deals are memo cards, portfolio is a ledger. */
 :root{
@@ -11,9 +11,9 @@
   --accent:#1F4FD8; --accent-ink:#FFFFFF; --accent-soft:#E2E9FB; --band:#C3D1F7;
   --good:#17804F; --good-soft:#DDF2E7; --warn:#A0630E; --warn-soft:#F7EBD4; --bad:#BF3B33; --bad-soft:#F8E0DE;
   --shadow:0 1px 2px rgba(20,30,40,.06),0 4px 14px rgba(20,30,40,.05);
-  --f-display:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
-  --f-body:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
-  --f-mono:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --f-display:'Newsreader',Georgia,'Times New Roman',serif;
+  --f-body:'Libre Franklin',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --f-mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --paper:#0D1319; --card:#151D26; --ink:#E2E8EE; --muted:#8C98A5; --line:#27323E;
@@ -457,7 +457,7 @@ button.big{padding:.8rem 1.3rem;font-size:1rem;display:inline-flex;gap:10px;alig
 .hud .hud-in{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px 22px;align-items:center;padding-block:10px}
 .hud-id{display:grid;gap:2px;line-height:1.1}
 .hud-id b{font-family:var(--f-display);font-stretch:85%;font-weight:800;font-size:1.15rem;display:flex;align-items:center;gap:7px}
-.hud-when{font-family:var(--f-mono);font-size:.82rem;font-weight:600}
+.hud-when{font-family:var(--f-body);font-size:.82rem;font-weight:600;font-variant-numeric:tabular-nums}
 .hud-phase{justify-self:start;font-size:.62rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
 .hud-phase.h{background:var(--good-soft);color:var(--good)}
 .hud-meters{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;min-width:0}
@@ -1830,7 +1830,7 @@ function renderStart(){
         <tr><th scope="row">Length</th><td>About an hour of play for a class session (estimated; faster students finish in 35–40 minutes), or two hours and more for a full fund.</td></tr>
         <tr><th scope="row">Topics</th><td>Valuation and ownership, SAFEs and caps, pro-rata and reserves, bridges, liquidation preferences, the power law, fees and carry, the J-curve.</td></tr>
         <tr><th scope="row">Benchmarks</th><td>Net IRR by quartile from Carta (2017 vintage) and the deal outcome mix from Correlation Ventures.</td></tr>
-        <tr><th scope="row">Debrief</th><td>Fourteen teaching moments, each with a discussion question, collected into a discussion guide at the end.</td></tr>
+        <tr><th scope="row">Debrief</th><td>Fifteen teaching moments, each with a discussion question, collected into a discussion guide at the end.</td></tr>
       </tbody></table>
       <p class="byline">Created by ${AUTHOR}. Practitioner notes draw on the Venture Institute (Decile Group) and fund work.</p>
     </section>
