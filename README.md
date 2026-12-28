@@ -65,6 +65,16 @@ node tools/calibrate.js index.html 300
 
 `DD=1` plays deals through term sheets; `DD=walk` also walks away from every red flag. Walking keeps median IRR about the same or slightly higher with fewer total losses, but a bot that doesn't replace the deals it drops deploys less capital.
 
+## Testing
+
+Every change is tested before it ships:
+
+```bash
+bash tests/run.sh
+```
+
+This checks that the scripts parse, plays 240 funds through the engine with randomized bots that use every action and checks the fund's books after every quarter, then plays full games through the real interface on a laptop and a phone. `QUICK=1 bash tests/run.sh` runs a shorter version. The same tests run on GitHub for every push (`.github/workflows/test.yml`).
+
 ## Project layout
 
 - `index.html` — the whole game (markup, styles and script in one file)
