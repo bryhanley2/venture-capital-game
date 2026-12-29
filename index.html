@@ -798,6 +798,11 @@ const BENCH_IRR_SRC = 'Carta VC Fund Performance Report, Q1 2025 (2017 vintage, 
 // (2009–2018) via Deutsche Bank Wealth Management; illustrative midpoints. 1–3 deals typically
 // drive 50–80% of fund returns (PitchBook / Cambridge Associates 2024).
 const BENCH_MIX = [['Total loss',0.35],['Below cost',0.29],['1–3x',0.22],['3x+',0.14]];
+// Venture vs. buyout. Capital loss ratio: invested capital in deals that returned less than cost,
+// net of what was recovered, as a share of all invested capital. Cambridge Associates reports about
+// 33% for US venture and about 12% for US buyouts (deals 1990–2016). Buyout holding periods of
+// roughly 4–6 years are a widely used rule of thumb.
+const PE_BENCH = {lossVC:0.33, lossBO:0.12, src:'Capital loss ratios: Cambridge Associates, US venture capital and US buyout deals, 1990–2016. Includes your unrealized companies at year-10 marks.'};
 const BENCH_MIX_SRC = 'Correlation Ventures, 27,000+ investments 2009–2018 (via Deutsche Bank Wealth Management). Illustrative midpoints.';
 
 const REGIMES = {
@@ -1761,6 +1766,17 @@ function finish(){
     grossLp:G.lp.dist+G.gp.carry+S.lpNav,
     indexM,picksM,misses,undeployed:G.cash,dealsSeen:all.length,called:all.filter(c=>c.calls>0).length,
     calledInvested:owned.filter(c=>c.calls>0).length,owned:owned.length};
+  const P=peStats(); G.result.pe=P;
+  teach('pe',P);
+}
+// The private-equity comparison: how concentrated and how slow this fund's returns were.
+function peStats(){
+  const owned=G.companies.filter(c=>c.owned), inv=owned.reduce((a,c)=>a+c.invested,0);
+  const vals=owned.map(c=>valueOf(c)), tot=vals.reduce((a,v)=>a+v,0);
+  const lost=owned.reduce((a,c,i)=>a+Math.max(0,c.invested-vals[i]),0);
+  const paid=G.lpFlows.filter(f=>f.amt<0&&f.q<=20).reduce((a,f)=>a-f.amt,0);
+  const back=G.lpFlows.filter(f=>f.amt>0&&f.q<=20).reduce((a,f)=>a+f.amt,0);
+  return {loss:inv>0?lost/inv:0, top:tot>0?Math.max(...vals)/tot:0, dpi5:paid>0?back/paid:0, n:owned.length};
 }
 
 // Formatting helpers (shared by engine and UI)
@@ -2343,10 +2359,12 @@ const LESSONS={
     q:'Why do LPs accept years of negative cash flow? What does that mean for judging a fund in year 3?',f:FIELD['Same multiple, different IRR']}),
   network:d=>({t:'Relationships are deal flow',b:`${d.fund} brought you into ${d.name}, a round they are leading. Funds share their best deals with partners who co-invest, refer good companies and stand behind bridges.`,
     q:'Beyond money, what makes a co-investor valuable? What does a fund owe its network?',f:FIELD['Network before you need it']}),
+  pe:d=>({t:'Venture is not private equity',b:`${d.n?`${pct(d.loss,0)} of the capital you invested went into companies that returned less than it cost${d.top>0?`, and your best company produced ${pct(d.top,0)} of the fund\u2019s value`:''}. `:''}Across US deals, about a third of venture capital is lost this way, against roughly an eighth in buyouts. A buyout fund buys mature, profitable companies with debt, and most of its deals return something within about 4–6 years. A venture fund depends on a few outliers that take 7–10 years. By year 5 your LPs had received ${pct(d.dpi5,0)} of what they paid in.`,
+    q:'Why do many finance programs teach private equity but not venture? Which is easier to evaluate in year 5, and why does that matter to an LP?'}),
   offer:d=>({t:'Sell now or hold?',b:`A buyer offered ${fmt$(d.val)} for ${d.name}, about ${fmtX(d.x)} on your money. Holding out could produce a bigger outcome. But offers often do not come back, and a team that has been distracted by a sale loses momentum.`,
     q:'When an offer arrives, how do the fund’s incentives (cash back to LPs, timing, carry) differ from the founder’s?'}),
 };
-const LESSON_ORDER=['ownership','thesis','clock','termsheet','verify','prorata','markup','bridge','powerlaw','pref','offer','lifecycle','carry','jcurve','network'];
+const LESSON_ORDER=['ownership','thesis','clock','termsheet','verify','prorata','markup','bridge','powerlaw','pref','offer','lifecycle','carry','jcurve','network','pe'];
 // Field notes: the author's own takeaways from the Venture Institute (Decile Group, Cohort 7) and fund work.
 const AUTHOR='Bryan Hanley', AUTHOR_CRED='Venture Institute (Decile Group) Cohort 7 graduate and VC resident';
 const FIELD_NOTES=[
@@ -2656,6 +2674,12 @@ function renderWrap(M){
     `<p class="eyebrow">Against the market</p><h2>${R.netIrr!=null&&R.netIrr>=SP500_10Y?'You beat the index':'An index fund would have done better'}</h2>
       <div class="wbars">${[{l:'Your fund',v:R.netIrr??-0.05,c:'me'},{l:'Top quartile',v:BENCH_IRR[1].irr,c:''},{l:'S&P 500',v:SP500_10Y,c:'sp'},{l:'Median fund',v:BENCH_IRR[2].irr,c:''}].map(r=>bar(r.l,Math.max(0,r.v),r.c,Math.max(0.3,R.netIrr||0))).join('')}</div>
       <p class="wsrc">Net IRR. ${BENCH_IRR_SRC}</p>`,
+    (()=>{ const P=R.pe||peStats(), mx=Math.max(0.4,P.loss);
+      return `<p class="eyebrow">Venture versus private equity</p><h2>Why venture is harder to judge</h2>
+      <div class="wbars">${bar('Your fund',P.loss,'me',mx)}${bar('Venture deals',PE_BENCH.lossVC,'',mx)}${bar('Buyout deals',PE_BENCH.lossBO,'sp',mx)}</div>
+      <p class="wline">Share of invested capital lost on deals that returned less than cost. ${P.n?`Your best company produced <b>${pct(P.top,0)}</b> of your fund\u2019s value, and by year 5 your LPs had received <b>${pct(P.dpi5,0)}</b> of what they paid in.`:''}</p>
+      <p class="wline">Buyouts buy mature, profitable companies with debt. Most deals return something, often within 4–6 years, so a fund can be judged early. Venture returns hang on a few outliers that take 7–10 years to show.</p>
+      <p class="wsrc">${PE_BENCH.src}</p>`; })(),
     G.classCode?`<p class="eyebrow">Your result</p><h2>Send it to your instructor</h2>
       <p class="wline">Class ${esc(G.classCode)}. Copy your result code and submit it the way your instructor asked. It is also on the full report.</p>
       <textarea id="codeBox" class="wcode" readonly rows="3" spellcheck="false">${esc(resultCode())}</textarea>
