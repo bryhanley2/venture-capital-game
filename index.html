@@ -493,7 +493,9 @@ button.big{padding:.8rem 1.3rem;font-size:1rem;display:inline-flex;gap:10px;alig
 .turn-news{margin:0;padding:0;list-style:none;display:grid;gap:6px;width:100%;max-width:52ch;text-align:left}
 .turn-news li{font-size:.88rem;padding:6px 10px;border-radius:8px;background:var(--paper);border-left:3px solid var(--line)}
 .turn-news li.good{border-left-color:var(--good)} .turn-news li.bad{border-left-color:var(--bad)} .turn-news li.warn{border-left-color:var(--warn)}
-.turn-next{font-weight:600}
+.turn-next{font-weight:600;color:var(--ink)} .turn-news li{color:var(--ink)}
+/* Keep Continue on screen when a long year-in-review card scrolls on a phone. */
+.turn .mfoot{position:sticky;bottom:-20px;z-index:2;justify-self:stretch;margin:0 -24px -20px;padding:12px 20px 20px;background:var(--card);border-top:1px solid var(--line);justify-content:center}
 .badge-toast{position:fixed;z-index:80;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;align-items:center;max-width:min(340px,calc(100vw - 32px));padding:10px 14px;border-radius:12px;background:var(--ink);color:var(--card);box-shadow:0 8px 30px rgba(0,0,0,.25)}
 .badge-toast small{display:block;font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;opacity:.7}
 .badge-toast b{display:block;font-size:.98rem}
