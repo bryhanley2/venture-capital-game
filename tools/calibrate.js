@@ -11,9 +11,13 @@ vm.runInContext(src+(process.env.CAL?`\n;Object.assign(CAL,${process.env.CAL});`
 const A=ctx.api;
 let rngS=1; const rnd=()=>{rngS=(rngS*16807)%2147483647;return rngS/2147483647};
 const STRATS={
-  random:{pick:c=>rnd()<0.5, size:1, fol:()=>'full', bridge:()=>rnd()<0.5, support:false},
-  pitch:{pick:c=>(c.R.team+c.R.market+c.R.traction)/3>5.8, size:0, fol:()=>'full', bridge:()=>true, support:false},
-  skilled:{pick:c=>c.s+0.6*gauss()>0.35, size:1, fol:c=>c.m>0?'full':'pass', bridge:c=>c.m>-0.8, support:true},
+  // dil: yearly dilemmas (secondary offer, CEO vote, reserves crunch where 'a' has the higher momentum).
+  random:{pick:c=>rnd()<0.5, size:1, fol:()=>'full', bridge:()=>rnd()<0.5, support:false,
+    dil:p=>p.type==='crunch'?['a','b','none'][Math.floor(rnd()*3)]:rnd()<0.5?'accept':'decline'},
+  pitch:{pick:c=>(c.R.team+c.R.market+c.R.traction)/3>5.8, size:0, fol:()=>'full', bridge:()=>true, support:false,
+    dil:p=>{ const r=rnd(); return p.type==='crunch'?(r<0.6?'a':r<0.9?'b':'none'):p.type==='secondary'?(r<0.5?'accept':'decline'):(r<0.3?'accept':'decline'); }},
+  skilled:{pick:c=>c.s+0.6*gauss()>0.35, size:1, fol:c=>c.m>0?'full':'pass', bridge:c=>c.m>-0.8, support:true,
+    dil:(p,c)=>p.type==='crunch'?'a':p.type==='secondary'?(c.m<0.3?'accept':'decline'):(c.m<-1?'accept':'decline')},
 };
 function gauss(){return Math.sqrt(-2*Math.log(Math.max(rnd(),1e-9)))*Math.cos(2*Math.PI*rnd())}
 const q=(a,p)=>{const s=[...a].sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.floor(p*s.length))]};
@@ -28,7 +32,7 @@ for(const [name,S] of Object.entries(STRATS)){
       for(const id of [...G.deals]){const c=A.byId(id); if(!S.pick(c)) continue; const o=A.checkOptions(c).filter(o=>o.ok); if(!o.length) continue; const amt=o[Math.min(S.size,o.length-1)].amt;
         // DD=1 routes deals through term sheets and confirmatory diligence; DD=walk also walks away on any red flag
         if(!process.env.DD) A.invest(id,amt); else { A.sendTermSheet(id,amt); if(process.env.DD==='walk'&&c.ts.red) A.walkAway(id); else A.closeDeal(id); }}
-      for(const p of [...G.pending]){const c=A.byId(p.cid); A.decide(p.pid,p.type==='prorata'?S.fol(c):(S.bridge(c)?'accept':'decline'));}
+      for(const p of [...G.pending]){const c=A.byId(p.cid); A.decide(p.pid,p.type==='prorata'?S.fol(c):['secondary','ceo','crunch','rescue'].includes(p.type)?S.dil(p,c):(S.bridge(c)?'accept':'decline'));}
       if(S.support) for(const c of G.companies) if(c.owned&&c.status==='alive'&&c.crisis) A.doSupport(c.id,c.crisis.fix);
       if(A.yearly()) A.skipYear(); else A.endQuarter();   // class sessions play the harvest a year at a time
     }

@@ -1506,6 +1506,7 @@ function invest(cid,amt){
 }
 function decide(pid,choice){
   const i=G.pending.findIndex(p=>p.pid===pid); if(i<0) return; const p=G.pending[i]; const c=byId(p.cid);
+  if(p.type==='secondary'||p.type==='ceo'||p.type==='crunch'||p.type==='rescue'){ G.pending.splice(i,1); decideDilemma(p,c,choice); return; }
   if(G.stats){ const k=p.type==='prorata'?'prorata':p.type==='offer'?'offer':'bridge'; G.stats[k][(p.type==='prorata'&&choice==='pass')||(p.type==='bridge'&&choice!=='accept')||(p.type==='offer'&&choice!=='accept')?1:0]++; }
   if(p.type==='prorata'){
     if(choice==='pass') passProRata(c,p);
@@ -1533,6 +1534,34 @@ function decide(pid,choice){
       repChg(-4,`you declined ${c.name}'s bridge.`); if(c.lead) relChg(c.lead,-6,`you left them carrying the ${c.name} bridge.`); }
   }
   G.pending.splice(i,1);
+}
+function decideDilemma(p,c,choice){
+  G.dil=G.dil||{n:0,sold:0,ceo:0,picked:0}; G.dil.n++;
+  if(p.type==='secondary'){
+    if(c.status!=='alive') return;
+    if(choice==='accept'){ G.dil.sold++; doExit(c,p.val,'Secondary sale'); }
+    else addLog(`Kept your stake in ${c.name} instead of selling at ${pct(1-p.disc,0)} below the mark.`,'info');
+    teach('secondary',{name:c.name,amount:p.amount,disc:p.disc,sold:choice==='accept'});
+  } else if(p.type==='rescue'){
+    if(c.status!=='alive') return;
+    if(choice==='accept'){ G.dil.sold++; doExit(c,p.val,'Soft landing'); }
+    else addLog(`Turned down the rescue offer for ${c.name} and kept fighting.`,'warn');
+    teach('rescue',{name:c.name,amount:p.amount,inv:c.invested,sold:choice==='accept'});
+  } else if(p.type==='ceo'){
+    if(c.status!=='alive') return;
+    if(choice==='accept'){ G.dil.ceo++; const d=-0.25+0.9*p.roll; c.m+=d; c.story.push({k:'ceo',d});
+      repChg(-3,`you voted to replace ${c.founder} as CEO of ${c.name}.`);
+      addLog(`Voted to bring in a new CEO at ${c.name}. ${d>0.2?'Early signs are good.':d<0?'The transition is rocky.':'Too early to tell.'}`,d>0?'good':'warn'); }
+    else { repChg(1,`you backed ${c.founder} at ${c.name}.`); addLog(`Backed ${c.founder} as CEO of ${c.name}.`,'info'); }
+    teach('ceo',{name:c.name,founder:c.founder,replaced:choice==='accept'});
+  } else {
+    const a=c, b=byId(p.cid2), pick=choice==='a'?a:choice==='b'?b:null, amt=choice==='a'?p.amtA:p.amtB;
+    for(const x of [a,b]) if(x&&x.status==='alive'&&x!==pick) x.m-=0.15;
+    if(pick&&pick.status==='alive'&&G.cash>0){ G.dil.picked++; const put=Math.min(amt,G.cash); extend(pick,put,put*2);
+      addLog(`Led ${pick.name}'s extension round with ${fmt$(put)}. ${pick===a?b.name:a.name} raised a smaller round without you.`,'info'); }
+    else addLog(`Sat out the extension rounds at ${a.name} and ${b&&b.name}. Both raised less.`,'warn');
+    teach('crunch',{a:a.name,b:b?b.name:'',pick:pick?pick.name:null});
+  }
 }
 function passProRata(c,p){
   if(p.ownPre>=0.08){ c.m-=0.2; addLog(`Passed on pro-rata in ${c.name}. As a major holder, sitting out sent a negative signal to other investors.`,'bad');
@@ -1571,7 +1600,7 @@ function doExit(c,val,kind){
     if(val<c.raised&&c.returned>c.own*val*1.05) teach('pref',{name:c.name,val,raised:c.raised,got:c.returned,common:c.own*val,inv:c.invested}); G.distributed+=c.returned; G.flows.push({q:G.q+1,amt:c.returned}); distribute(c);
     G.events.push({t:'exit',cid:c.id,q:G.q,kind,val,ret:c.returned,inv:c.invested,carry:c.carry||0,lpNet:c.lpNet||0,
       pref:val<c.raised, common:c.own*val, raised:c.raised, why:storyLine(c,'exit')});
-    rec(c,c.returned>=c.invested?'good':'bad',`${c.name}: ${kind==='IPO'?'went public':kind==='Soft landing'?'sold for parts':'acquired'} at ${fmt$(val)}. You returned ${fmt$(c.returned)} on ${fmt$(c.invested)} (${fmtX(c.returned/c.invested)}).`); }
+    rec(c,c.returned>=c.invested?'good':'bad',`${c.name}: ${kind==='IPO'?'went public':kind==='Soft landing'?'sold for parts':kind==='Secondary sale'?'you sold your stake to a secondary buyer, valuing the company':'acquired'} at ${fmt$(val)}. You returned ${fmt$(c.returned)} on ${fmt$(c.invested)} (${fmtX(c.returned/c.invested)}).`); }
 }
 // One-line story of why a company ended the way it did, built from its actual history.
 function storyLine(c,end){
@@ -1586,6 +1615,7 @@ function storyLine(c,end){
     return 'Growth never reached the bar for the next round. With no new investors and no buyer, the founders shut it down.';
   }
   const x=c.returned/c.invested;
+  if(c.exitKind==='Secondary sale') return 'You sold your whole stake to a secondary buyer at a discount to its mark, turning paper value into cash for your LPs years before any exit.';
   if(c.exitKind==='Soft landing') return `${bridges?'After '+n(bridges)+' bridge'+(bridges>1?'s':'')+', the':'The'} company ran short of cash and sold its team and technology to a competitor for less than it had raised.`;
   if(c.exitKind==='IPO') return `${ups.length?`${n(ups.length)[0].toUpperCase()+n(ups.length).slice(1)} up round${ups.length>1?'s':''}${best>=2?`, including a ${best.toFixed(1)}x step-up,`:''} carried it to the ${STAGES[c.stage]}`:'It compounded quietly'}, and the IPO window was open in a ${mkt} market.`;
   if(x>=10) return `A breakout. ${best>=2?`A ${best.toFixed(1)}x step-up told everyone what it was becoming, and a`:'A'} strategic buyer paid a premium to own the category.`;
@@ -1711,8 +1741,46 @@ function endQuarter(reset=true,hold=false){
   if(G.q<INVEST_QS){ genDeals(); requeueWaiting(); }
   if(G.q===20){ const o=G.companies.filter(c=>c.owned); teach('lifecycle',{owned:o.length,dead:o.filter(c=>c.status==='dead'||c.exitKind==='Soft landing').length,big:o.filter(c=>c.status==='exited'&&c.returned>=3*c.invested).length}); }
   if(G.q===INVEST_QS) teach('jcurve',{net:G.lp.dist-G.lp.called-G.lp.fees,fees:G.lp.fees});
+  if(G.q>=12&&G.q%4===0&&G.q<TOTAL_QS) dilemma();
   if(G.q===INVEST_QS) rec(null,'info','The investment period is over. No new deals from here on: manage reserves, follow-ons and founder support until year 10.');
 }
+// Years 4-10: one board-level dilemma a year, so the harvest has real trade-offs. It draws from
+// its own seeded stream with a fixed number of draws a year, so the rest of the game is unchanged.
+const SEC_DISC={boom:0.92,normal:0.85,correction:0.75,recession:0.65};
+function dilemma(){
+  if(!G.dilRng) G.dilRng=mulberry32(hashStr(G.seed+'|dilemma'));
+  const r=G.dilRng, pickR=r(), roll=r();
+  const busy=c=>G.pending.some(p=>p.cid===c.id||p.cid2===c.id);
+  const live=G.companies.filter(c=>c.owned&&c.status==='alive'&&!busy(c));
+  const opts=[];
+  const win=live.filter(c=>navOf(c)>=1.1*c.invested&&c.m<=0.6).sort((a,b)=>navOf(b)-navOf(a))[0];
+  if(win&&G.q>=16) opts.push('secondary');
+  const weak=live.filter(c=>c.m<-0.3).sort((a,b)=>a.m-b.m)[0];
+  if(weak) opts.push('ceo');
+  const sinking=live.filter(c=>c!==weak&&c.m<0&&navOf(c)<c.invested).sort((a,b)=>a.m-b.m)[0]||(weak&&!win?weak:null);
+  if(sinking) opts.push('rescue');
+  const pair=live.filter(c=>c!==win&&c.m>-0.8).sort((a,b)=>b.m-a.m).slice(0,2);
+  if(pair.length===2&&G.cash>=200e3) opts.push('crunch');
+  if(!opts.length) return;
+  let i=Math.floor(pickR*opts.length); if(opts.length>1&&opts[i]===G.lastDil) i=(i+1)%opts.length;
+  const type=opts[i]; G.lastDil=type;
+  if(type==='secondary'){ const c=win, disc=SEC_DISC[G.regime]||0.75, val=c.post*disc;
+    G.pending.push({pid:'s'+c.id+'_'+G.q,type,cid:c.id,val,disc,mark:navOf(c),amount:payout(c.own,c.invested,val,c.raised)});
+    rec(c,'info',`A secondary buyer offered cash for your stake in ${c.name}. Your call is waiting.`); }
+  else if(type==='rescue'){ const c=sinking, val=Math.max(c.raised*(0.15+0.25*roll),1e6);
+    G.pending.push({pid:'r'+c.id+'_'+G.q,type,cid:c.id,val,amount:payout(c.own,c.invested,val,c.raised)});
+    rec(c,'warn',`A competitor offered to buy struggling ${c.name} for parts. Your call is waiting.`); }
+  else if(type==='ceo'){ const c=weak;
+    G.pending.push({pid:'c'+c.id+'_'+G.q,type,cid:c.id,roll});
+    rec(c,'warn',`${c.name}'s board wants to vote on replacing ${c.founder} as CEO. Your vote is waiting.`); }
+  else { const [a,b]=pair, ask=c=>Math.round(Math.min(G.cash*0.6,Math.max(100e3,c.post*0.05))/1e4)*1e4;
+    G.pending.push({pid:'x'+a.id+'_'+G.q,type,cid:a.id,cid2:b.id,amtA:ask(a),amtB:ask(b)});
+    rec(a,'info',`${a.name} and ${b.name} both need an extension round, and you can lead only one. Your call is waiting.`); }
+}
+// An insider-led extension: new money at the old value plus the new cash, everyone diluted first.
+function extend(c,amt,total){ const price=extPrice(c); deploy(c,Math.min(amt,0.9*price*(1-c.own)),price); c.raised+=total; }
+// Insiders price an extension near where the next round is expected to land: hot companies cost more.
+function extPrice(c){ return c.post*clamp(Math.exp(CAL.stepBase+CAL.stepM*c.m),0.7,3); }
 // One point per quarter for the J-curve: LP cumulative net cash flow and net TVPI at that point.
 function snapshot(){
   const S=settle();
@@ -1918,6 +1986,7 @@ function renderHeader(){
         <div class="hm" data-hud="rep" title="Founder reputation"><small>Founder rep</small><b class="num">${Math.round(G.rep)}</b></div>
       </div>
       <div class="acts">
+        ${harvest&&!G.pending.length&&!G.companies.some(c=>c.owned&&(c.status==='alive'||c.status==='bridge'))?'<button class="primary" data-act="toEnd" title="Every company has exited or shut down. Jump to the year-10 results.">Skip to year 10</button>':''}
         ${harvest&&MODES[G.mode].yearly?'<button class="primary" data-act="skip" title="Play the next four quarters. Decisions that come up wait for you at the end of the year.">Next year</button>'
           :`<button class="primary" data-act="end">End quarter</button>${harvest?'<button data-act="skip" title="Advance until a decision or crisis needs you">Skip to next decision</button>':''}`}
       </div>
@@ -2148,11 +2217,23 @@ function reviewTable(){
     else if(p.type==='bridge'){ kind='Bridge request';
       know=`Your share ${fmt$(p.amount)}; you have ${fmt$(c.invested)} in.${upd?` Recovery odds about <b>${bridgeOdds(c)}%</b>.`:' Recovery odds unknown without an update.'}${fund}`;
       btns=`<button class="primary small" data-act="decide" data-p="${p.pid}" data-c="accept" ${G.cash<=0?'disabled':''}>Fund · ${fmt$(Math.min(p.amount,G.cash))}</button><button class="ghost small danger" data-act="decide" data-p="${p.pid}" data-c="decline">Decline</button>`; }
+    else if(p.type==='secondary'){ kind='Secondary offer';
+      know=`${fmt$(p.amount)} cash for your stake, ${pct(1-p.disc,0)} below the ${fmt$(p.mark)} mark (${fmtX(p.amount/c.invested)}).${fund}`;
+      btns=`<button class="primary small" data-act="decide" data-p="${p.pid}" data-c="accept">Sell</button><button class="small" data-act="decide" data-p="${p.pid}" data-c="decline">Keep</button>`; }
+    else if(p.type==='rescue'){ kind='Rescue offer';
+      know=`A competitor offers ${fmt$(p.val)}; you would get ${fmt$(p.amount)} of the ${fmt$(c.invested)} you put in.${fund}`;
+      btns=`<button class="primary small" data-act="decide" data-p="${p.pid}" data-c="accept">Sell</button><button class="small" data-act="decide" data-p="${p.pid}" data-c="decline">Keep fighting</button>`; }
+    else if(p.type==='ceo'){ kind='CEO vote';
+      know=`The board wants to replace ${esc(c.founder)}. A new CEO may help; founders will hear how you voted.${fund}`;
+      btns=`<button class="primary small" data-act="decide" data-p="${p.pid}" data-c="accept">New CEO</button><button class="small" data-act="decide" data-p="${p.pid}" data-c="decline">Back founder</button>`; }
+    else if(p.type==='crunch'){ const b=byId(p.cid2); kind='Lead one extension';
+      know=`${esc(c.name)} needs ${fmt$(p.amtA)}; ${esc(b.name)} (${momentumLabel(b)[0].toLowerCase()}) needs ${fmt$(p.amtB)}. The one you skip raises less.`;
+      btns=`<button class="primary small" data-act="decide" data-p="${p.pid}" data-c="a">${esc(c.name)}</button><button class="primary small" data-act="decide" data-p="${p.pid}" data-c="b">${esc(b.name)}</button><button class="ghost small" data-act="decide" data-p="${p.pid}" data-c="none">Neither</button>`; }
     else { kind='Acquisition offer';
       know=`${fmt$(p.val)} offer returns ${fmt$(p.x*c.invested)} (${fmtX(p.x)}). The founder ${p.founderSells?'wants to sell':'would rather keep building'}.${fund}`;
       btns=`<button class="primary small" data-act="decide" data-p="${p.pid}" data-c="accept">Sell</button><button class="small" data-act="decide" data-p="${p.pid}" data-c="decline">Hold out</button>`; }
     return `<tr><td><b>${esc(c.name)}</b><span class="chip ${mc}">${ml}</span></td><td>${kind}</td><td class="rv-know">${know}</td><td><div class="rv-btns">${btns}${updBtn}</div></td></tr>`; };
-  return `<section class="decisions review"><div class="section-h"><div><h2>Year-end board review</h2><p>${n} decision${n>1?'s':''} from the year. Anything you leave open when the next year starts passes on pro-rata, declines the bridge or accepts the offer. ${G.hours} team hours left for update calls.</p></div></div>
+  return `<section class="decisions review"><div class="section-h"><div><h2>Year-end board review</h2><p>${n} decision${n>1?'s':''} from the year. Anything you leave open when the next year starts passes on pro-rata, declines bridges, secondary and rescue offers, backs the founder, or accepts the acquisition offer. ${G.hours} team hours left for update calls.</p></div></div>
     <div class="tablewrap"><table class="rvt"><thead><tr><th>Company</th><th>Decision</th><th>What you know</th><th>Your call</th></tr></thead><tbody>${G.pending.map(row).join('')}</tbody></table></div></section>`;
 }
 function decisionCard(p){
@@ -2168,6 +2249,42 @@ function decisionCard(p){
       ${updNote}
       <div class="row"><button class="primary" data-act="decide" data-p="${p.pid}" data-c="accept">Support the sale · ${fmt$(p.x*c.invested)}</button>
       <button data-act="decide" data-p="${p.pid}" data-c="decline">Push to hold out</button>${updBtn}</div></article>`;
+  }
+  if(p.type==='secondary'){
+    const S=settle();
+    return `<article class="card decision offer"><div><p class="eyebrow">Secondary offer · your call</p><h3>A buyer wants your stake in ${esc(c.name)}</h3></div>
+      <p>A secondary fund offers <b>${fmt$(p.amount)}</b> in cash for your whole stake, ${pct(1-p.disc,0)} below its current mark of ${fmt$(p.mark)}. That is ${fmtX(p.amount/c.invested)} on the ${fmt$(c.invested)} you invested. Momentum: ${ml}.</p>
+      <p class="muted" style="font-size:.85rem">So far your LPs have gotten back ${S.dpi<1?Math.round(S.dpi*100)+'¢':'$'+S.dpi.toFixed(2)} for every $1 they paid in. Selling sends cash back this year. Holding keeps the upside, and the risk, until an exit nobody can schedule.</p>
+      ${updNote}
+      <div class="row"><button class="primary" data-act="decide" data-p="${p.pid}" data-c="accept">Sell the stake · ${fmt$(p.amount)}</button>
+      <button data-act="decide" data-p="${p.pid}" data-c="decline">Keep holding</button>${updBtn}</div></article>`;
+  }
+  if(p.type==='rescue'){
+    return `<article class="card decision bridge"><div><p class="eyebrow">Rescue offer · your call</p><h3>A competitor will buy ${esc(c.name)} for parts</h3></div>
+      <p>${esc(c.name)} is struggling (momentum: ${ml}). A competitor offers ${fmt$(p.val)} for the company. Your preference would return <b>${fmt$(p.amount)}</b> of the ${fmt$(c.invested)} you invested.</p>
+      <p class="muted" style="font-size:.85rem">Sell and you recover something now. Keep fighting and it could turn around, or it could shut down and return nothing. The money you already put in is gone either way.</p>
+      ${updNote}
+      <div class="row"><button class="primary" data-act="decide" data-p="${p.pid}" data-c="accept">Sell · ${fmt$(p.amount)} back</button>
+      <button data-act="decide" data-p="${p.pid}" data-c="decline">Keep fighting</button>${updBtn}</div></article>`;
+  }
+  if(p.type==='ceo'){
+    const first=c.founder.split(' ')[0];
+    return `<article class="card decision bridge"><div><p class="eyebrow">Board vote</p><h3>Replace ${esc(first)} as CEO of ${esc(c.name)}?</h3></div>
+      <p>${esc(c.name)} is struggling (momentum: ${ml}), and the other directors want an experienced CEO. A new leader can steady a company, or the change can make things worse. Either way, founders across the market will hear how you voted.</p>
+      ${updNote}
+      <div class="row"><button class="primary" data-act="decide" data-p="${p.pid}" data-c="accept">Bring in a new CEO</button>
+      <button data-act="decide" data-p="${p.pid}" data-c="decline">Back ${esc(first)}</button>${updBtn}</div></article>`;
+  }
+  if(p.type==='crunch'){
+    const b=byId(p.cid2), [mlb]=momentumLabel(b);
+    return `<article class="card decision"><div><p class="eyebrow">Reserves · pick one</p><h3>${esc(c.name)} and ${esc(b.name)} both need an extension</h3></div>
+      <p>You can lead only one extension round this year. The company you skip raises less and loses momentum. Hot companies cost more.</p>
+      <div class="tablewrap"><table><thead><tr><th>Company</th><th class="n">Check</th><th class="n">Valuation</th></tr></thead><tbody>
+        <tr><td><b>${esc(c.name)}</b><br><small class="muted">${ml} momentum</small></td><td class="n">${fmt$(p.amtA)}</td><td class="n">${fmt$(extPrice(c))}</td></tr>
+        <tr><td><b>${esc(b.name)}</b><br><small class="muted">${mlb} momentum</small></td><td class="n">${fmt$(p.amtB)}</td><td class="n">${fmt$(extPrice(b))}</td></tr></tbody></table></div>
+      <div class="row"><button class="primary" data-act="decide" data-p="${p.pid}" data-c="a" ${G.cash<=0?'disabled':''}>Lead ${esc(c.name)} · ${fmt$(Math.min(p.amtA,G.cash))}</button>
+      <button class="primary" data-act="decide" data-p="${p.pid}" data-c="b" ${G.cash<=0?'disabled':''}>Lead ${esc(b.name)} · ${fmt$(Math.min(p.amtB,G.cash))}</button>
+      <button class="ghost" data-act="decide" data-p="${p.pid}" data-c="none">Neither</button></div></article>`;
   }
   if(p.type==='prorata'){
     const full=Math.min(p.amount,G.cash);
@@ -2194,7 +2311,7 @@ function portGrid(own){
     let state,cls;
     if(live){ const [ml,mc]=momentumLabel(c); state=ml; cls=mc.replace('chip-',''); }
     else if(c.status==='dead'){ state='Shut down'; cls='bad'; }
-    else { state=c.exitKind==='Soft landing'?'Sold for parts':c.exitKind==='IPO'?'IPO':'Acquired'; cls=x>=3?'good':x>=1?'acc':'bad'; }
+    else { state=c.exitKind==='Soft landing'?'Sold for parts':c.exitKind==='IPO'?'IPO':c.exitKind==='Secondary sale'?'Stake sold':'Acquired'; cls=x>=3?'good':x>=1?'acc':'bad'; }
     const inner=`<b>${esc(c.name)}</b><small>${state}${live?'':' · '+qLabel(c.exitQ)}</small><span class="tx">${fmtX(x)}</span>${c.crisis&&live?'<i class="needs" title="Needs your help this quarter">!</i>':''}`;
     return live?`<a class="tile t-${cls}" href="#pc-${c.id}">${inner}</a>`:`<div class="tile t-${cls} done">${inner}</div>`;
   };
@@ -2366,10 +2483,18 @@ const LESSONS={
     q:'Beyond money, what makes a co-investor valuable? What does a fund owe its network?',f:FIELD['Network before you need it']}),
   pe:d=>({t:'Venture is not private equity',b:`${d.n?`${pct(d.loss,0)} of the capital you invested went into companies that returned less than it cost${d.top>0?`, and your best company produced ${pct(d.top,0)} of the fund\u2019s value`:''}. `:''}Across US deals, about a third of venture capital is lost this way, against roughly an eighth in buyouts. A buyout fund buys mature, profitable companies with debt, and most of its deals return something within about 4–6 years. A venture fund depends on a few outliers that take 7–10 years. By year 5 your LPs had received ${pct(d.dpi5,0)} of what they paid in.`,
     q:'Why do many finance programs teach private equity but not venture? Which is easier to evaluate in year 5, and why does that matter to an LP?'}),
+  secondary:d=>({t:'Cash now or upside later',b:`A secondary buyer offered ${fmt$(d.amount)} for your stake in ${d.name}, ${pct(1-d.disc,0)} below its mark. ${d.sold?'You sold. Your LPs get cash years early and the risk is gone, but so is any upside from here.':'You held. The upside is still yours, but so is the risk, and the value stays on paper until an exit nobody can schedule.'} This is the waiting game private equity rarely faces: venture LPs often wait 8–10 years for cash.`,
+    q:'Your LPs have waited years for cash. When is a discounted sale the right call? Who gains more from waiting, the LPs or the GP?'}),
+  ceo:d=>({t:'Backing the founder or the company',b:d.replaced?`You voted to replace ${d.founder} at ${d.name}. A proven operator can steady a struggling company, but founders talk, and the next one you pitch may ask about it.`:`You backed ${d.founder} at ${d.name}. Founders remember investors who stand by them, but loyalty alone does not fix a stalled business.`,
+    q:'What evidence would convince you a founder should step aside? How does that vote affect your reputation with the next founder you pitch?'}),
+  rescue:d=>({t:'Cutting your losses',b:`A competitor offered to buy ${d.name} for parts, returning ${fmt$(d.amount)} of the ${fmt$(d.inv)} you invested. ${d.sold?'You took it. Recovering something beats a likely write-off, and it frees your time for companies that can still win.':'You kept fighting. Some companies do turn around, but the money already invested should not decide it: it is gone either way.'}`,
+    q:'How do you keep sunk cost out of a decision like this? What would you need to believe to turn down a sure recovery?'}),
+  crunch:d=>({t:'Reserves are a portfolio choice',b:`${d.a} and ${d.b} both needed an extension round, and you could lead only one. ${d.pick?`You chose ${d.pick}.`:'You sat both out.'} Every follow-on dollar is a bet that this company will do better than the others in your portfolio, not just that it can survive.`,
+    q:'Should reserves go to your strongest company or to the one that most needs the money? What did you know about each before you chose?'}),
   offer:d=>({t:'Sell now or hold?',b:`A buyer offered ${fmt$(d.val)} for ${d.name}, about ${fmtX(d.x)} on your money. Holding out could produce a bigger outcome. But offers often do not come back, and a team that has been distracted by a sale loses momentum.`,
     q:'When an offer arrives, how do the fund’s incentives (cash back to LPs, timing, carry) differ from the founder’s?'}),
 };
-const LESSON_ORDER=['ownership','thesis','clock','termsheet','verify','prorata','markup','bridge','powerlaw','pref','offer','lifecycle','carry','jcurve','network','pe'];
+const LESSON_ORDER=['ownership','thesis','clock','termsheet','verify','prorata','markup','bridge','powerlaw','pref','offer','lifecycle','carry','jcurve','network','secondary','rescue','ceo','crunch','pe'];
 // Field notes: the author's own takeaways from the Venture Institute (Decile Group, Cohort 7) and fund work.
 const AUTHOR='Bryan Hanley', AUTHOR_CRED='Venture Institute (Decile Group) Cohort 7 graduate and VC resident';
 const FIELD_NOTES=[
@@ -2585,7 +2710,7 @@ function renderModal(){
   } else if(M.type==='events'){
     const E=G.events[M.i], c=byId(E.cid), N=G.events.length, last=M.i>=N-1;
     const dead=E.t==='dead', x=dead?0:E.ret/E.inv, good=!dead&&x>=1;
-    const kind=dead?'Shut down':E.kind==='IPO'?'Went public':E.kind==='Soft landing'?'Sold for parts':'Acquired';
+    const kind=dead?'Shut down':E.kind==='IPO'?'Went public':E.kind==='Soft landing'?'Sold for parts':E.kind==='Secondary sale'?'Stake sold':'Acquired';
     const row=(l,v,cls='')=>`<tr><td>${l}</td><td class="n ${cls}">${v}</td></tr>`;
     body=`<div class="tomb ${good?(x>=3?'great':'good'):'bad'}">
       <div class="tomb-top"><p class="eyebrow">${dead?'Write-off':'Exit'} · ${qLabel(E.q)}${N>1?` · ${M.i+1} of ${N}`:''}</p>${N>1?`<button class="ghost small" data-act="evSkip">Skip all</button>`:''}</div>
@@ -2595,7 +2720,7 @@ function renderModal(){
       <blockquote>${esc(E.why)}</blockquote>
       <div class="tomb-big"><b>${dead?'0x':fmtX(x)}</b><span>${dead?`${fmt$(E.inv)} written off`:`${fmt$(E.ret)} back on ${fmt$(E.inv)} invested`}</span></div>
       ${dead?'':`<div class="tablewrap" style="border:0"><table><tbody>
-        ${row(E.kind==='IPO'?'Valuation at IPO':'Sale price',fmt$(E.val))}
+        ${row(E.kind==='IPO'?'Valuation at IPO':E.kind==='Secondary sale'?'Implied company value':'Sale price',fmt$(E.val))}
         ${row('Your fund’s proceeds',fmt$(E.ret))}
         ${row('Net to your LPs',fmt$(E.lpNet))}
         ${row('Carry to you',E.carry>0?fmt$(E.carry):'$0 · no profit on this deal',E.carry>0?'pos':'')}
@@ -2970,6 +3095,7 @@ const ACT={
   decide:d=>decide(d.p,d.c),
   sup:d=>doSupport(+d.id,d.k),
   end:()=>{ if(G.pending.length||waitingFounders()){G.modal={type:'confirmEnd'};return;} const pq=G.q,pr=G.regime; if(yearlyHarvest()) skipYear(); else endQuarter(); markTurn(pq,pr); startQuarterUI(); showEvents(); window.scrollTo(0,0); },
+  toEnd:()=>{ G.modal=null; let n=0; while(!G.over&&n++<60){ if(yearlyHarvest()) skipYear(); else endQuarter(); } window.scrollTo(0,0); },
   forceEnd:()=>{ G.modal=null; const pq=G.q,pr=G.regime; if(yearlyHarvest()) skipYear(); else endQuarter(); markTurn(pq,pr); startQuarterUI(); showEvents(); window.scrollTo(0,0); },
   skip:()=>{ if(G.pending.length){G.modal={type:'confirmEnd'};return;} const pq=G.q,pr=G.regime; if(yearlyHarvest()) skipYear(); else skipAhead(); markTurn(pq,pr); startQuarterUI(); showEvents(); window.scrollTo(0,0); },
   evNext:()=>{ const M=G.modal; if(M.i<G.events.length-1) M.i++; else G.modal=null; },

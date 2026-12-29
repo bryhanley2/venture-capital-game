@@ -83,7 +83,7 @@ function playGame(opts, style) {
     for (const p of [...G.pending]) {
       const c = A.byId(p.cid);
       if (rnd() < 0.3 && G.hours >= 2) A.updateCall(p.cid);
-      const choice = p.type === 'prorata' ? pick(['full', 'half', 'pass']) : pick(['accept', 'accept', 'decline']);
+      const choice = p.type === 'prorata' ? pick(['full', 'half', 'pass']) : p.type === 'crunch' ? pick(['a', 'b', 'none']) : pick(['accept', 'accept', 'decline']);
       A.decide(p.pid, choice);
     }
     for (const c of G.companies) if (c.owned && c.status === 'alive' && rnd() < 0.4) {
@@ -101,11 +101,12 @@ function playGame(opts, style) {
   for (const k of ['tvpi', 'moic', 'dpi', 'invested', 'carry']) if (!(isFinite(R[k]) && R[k] >= 0)) fail(tag, `result ${k} = ${R[k]}`);
   if (R.netIrr != null && !isFinite(R.netIrr)) fail(tag, `net IRR ${R.netIrr}`);
   checkState(tag + '/end');
+  dilemmas.push(G.dil ? G.dil.n : 0);
   return R;
 }
 
 const modes = ['class', 'full'], diffs = ['easy', 'normal', 'hard'], teams = ['solo', 'duo', 'platform'];
-const results = []; const t0 = Date.now();
+const results = [], dilemmas = []; const t0 = Date.now();
 for (let g = 0; g < GAMES; g++) {
   seedR = g * 7919 + 17;
   const opts = { fund: 'Test Fund', mode: modes[g % 2], diff: diffs[g % 3], team: teams[Math.floor(g / 3) % 3], thesis: 'Generalist', gp: [0, 0.01, 0.02][g % 3], seed: String(1000 + g), teachMode: ['play', 'debrief', 'off'][g % 3], review: g % 2 ? 'quick' : 'cards' };
@@ -120,5 +121,9 @@ if (replay() !== replay()) fail('determinism', 'same seed and choices gave diffe
 const med = (a => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; })(results);
 console.log(`engine-sim: ${GAMES} games in ${((Date.now() - t0) / 1000).toFixed(1)}s · random-bot class-session median net IRR ${(med * 100).toFixed(1)}%`);
 if (!(med > -0.3 && med < 0.4)) fail('balance', `random-bot median net IRR ${(med * 100).toFixed(1)}% is outside the sanity band (-30%..40%)`);
+// Years 4-10 should bring a board dilemma most years.
+const avgDil = dilemmas.reduce((a, b) => a + b, 0) / (dilemmas.length || 1);
+console.log(`yearly dilemmas: ${avgDil.toFixed(1)} per game on average, ${dilemmas.filter(x => x === 0).length} games with none`);
+if (avgDil < 3) fail('dilemmas', `only ${avgDil.toFixed(1)} yearly dilemmas per game on average (expected 3 or more)`);
 if (fails.length) { console.log('FAIL\n  ' + fails.join('\n  ')); process.exit(1); }
 console.log('PASS: no impossible states, every game finished, results deterministic');

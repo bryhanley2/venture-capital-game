@@ -101,6 +101,7 @@ async function playThrough(p, tag, { seed, mode = 'class', motion = 'cine', chec
     } else {
       // Look at another tab now and then, then move time forward.
       if (rnd() < 0.15) { await clickFirst(p, `[data-act="tab"][data-k="${['net', 'fund', 'market', 'log', 'port'][Math.floor(rnd() * 5)]}"]`); continue; }
+      if (await clickFirst(p, '.hud [data-act="toEnd"]')) continue;
       if (!(await clickFirst(p, '.hud [data-act="skip"]'))) await clickFirst(p, '.hud [data-act="end"], .wrapup [data-act="end"]');
     }
   }
