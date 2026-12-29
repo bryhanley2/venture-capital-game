@@ -2859,10 +2859,46 @@ function countUp(el,delay=0,from=0){
     el.textContent=p>=1?txt:show(from+(to-from)*e); if(p<1) requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
 }
+
+// Spell out each acronym the first time it appears on a screen, e.g. "TVPI (total value to paid-in
+// capital)". Prose only: compact labels (top bar, tabs, table headers, buttons) get a tooltip instead.
+const ACRO={LP:['limited partner','limited partners'],GP:['general partner','general partners'],TVPI:['total value to paid-in capital'],
+  DPI:['distributions to paid-in capital'],MOIC:['multiple on invested capital'],IRR:['internal rate of return','internal rates of return'],
+  SAFE:['Simple Agreement for Future Equity','Simple Agreements for Future Equity'],IPO:['initial public offering','initial public offerings'],
+  'S&P 500':['Standard & Poor\u2019s 500 index of large US companies'],VC:['venture capital'],PE:['private equity'],ARR:['annual recurring revenue'],
+  NAV:['net asset value'],LOI:['letter of intent','letters of intent'],B2B:['business to business'],SaaS:['software as a service'],
+  API:['application programming interface'],GPU:['graphics processing unit','graphics processing units'],LLM:['large language model','large language models'],
+  ML:['machine learning'],HIPAA:['the US health privacy law'],'SOC 2':['a security audit standard'],EV:['electric vehicle'],IT:['information technology'],
+  HVAC:['heating, ventilation and air conditioning'],MBA:['Master of Business Administration'],IP:['intellectual property'],HQ:['headquarters'],
+  VP:['vice president','vice presidents'],CFO:['chief financial officer','chief financial officers'],LMS:['learning management system'],CSV:['comma-separated values']};
+const ACRO_RE=new RegExp('(^|[^A-Za-z0-9&])('+Object.keys(ACRO).sort((a,b)=>b.length-a.length).map(k=>k.replace(/[&]/g,'\\&')+'s?').join('|')+')(?![A-Za-z0-9])','g');
+const ACRO_SKIP='button,textarea,input,select,option,svg,th,code,script,style,.hud,header,nav,.tabs,.count,.wcode,.bars,.wbars,.wflow,.wgrid,.wstat';
+function acroKey(m){ return ACRO[m]?m:(m.endsWith('s')&&ACRO[m.slice(0,-1)]?m.slice(0,-1):null); }
+function defineAcronyms(){
+  if(typeof document==='undefined'||!app) return;
+  const modal=app.querySelector('.overlay');
+  const run=(root,skipSub)=>{ const seen=new Set(), w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT), nodes=[];
+    for(let n;(n=w.nextNode());) if(!(skipSub&&skipSub.contains(n))) nodes.push(n);
+    for(const n of nodes){ const t=n.nodeValue; if(!/[A-Z]{2}|SaaS/.test(t)) continue;
+      const el=n.parentElement; if(!el) continue;
+      const compact=el.closest(ACRO_SKIP)||(!el.closest('p,li,dd,blockquote,.wquote')&&t.trim().length<40)||/Report|Cambridge Associates|Correlation Ventures|PitchBook/.test(t);
+      ACRO_RE.lastIndex=0; let out='', last=0, m, changed=false, tips=[];
+      while((m=ACRO_RE.exec(t))){ const word=m[2], key=acroKey(word); if(!key) continue;
+        const at=m.index+m[1].length, end=at+word.length, plural=word!==key, full=ACRO[key][plural?1:0]||ACRO[key][0];
+        if(compact){ tips.push(word+': '+full); continue; }
+        if(seen.has(key)) continue; seen.add(key);
+        if(t[at-1]==='('||t.slice(end,end+2)===' (') continue;
+        out+=t.slice(last,end)+' ('+full+')'; last=end; changed=true; }
+      if(changed) n.nodeValue=out+t.slice(last);
+      if(tips.length&&!el.title) el.title=tips.join(' \u00b7 ');
+    } };
+  if(modal) run(modal);
+  run(app,modal);
+}
 function render(){
-  if(!G){ app.innerHTML=START.view==='inst'?renderInstructor():renderStart(); direct(); return; }
+  if(!G){ app.innerHTML=START.view==='inst'?renderInstructor():renderStart(); defineAcronyms(); direct(); return; }
   if(!G.over&&!G.modal&&G.lessonQ&&G.lessonQ.length){ const L=G.lessonQ[0], C=LESSONS[L.key](L.d); G.lessonLog=G.lessonLog||{}; G.lessonLog[L.key]={t:C.t,b:C.b,qq:C.q,q:L.q,f:C.f}; G.modal={type:'lesson'}; }
-  if(G.over){ app.innerHTML=renderEnd()+renderModal(); direct(); if(typeof queueSave==='function') queueSave(); return; }
+  if(G.over){ app.innerHTML=renderEnd()+renderModal(); defineAcronyms(); direct(); if(typeof queueSave==='function') queueSave(); return; }
   const nOwn=G.companies.filter(c=>c.owned&&(c.status==='alive'||c.status==='bridge')).length;
   const alerts=G.pending.length+G.companies.filter(c=>c.owned&&c.status==='alive'&&c.crisis).length;
   const tabs=[['deals',G.q<INVEST_QS?'Pitch day':'Deal flow',G.q<INVEST_QS?waitingFounders():0,false],['port','Portfolio',alerts||nOwn,alerts>0],['net','Network',0,false],['fund','LP view',0,false],['market','Market',0,false],['log','Notebook',G.lessonQ?0:0,false]];
@@ -2872,6 +2908,7 @@ function render(){
     <nav class="tabs" role="tablist">${tabs.map(([k,l,n,a])=>`<button class="tab ${G.tab===k?'on':''}" role="tab" aria-selected="${G.tab===k}" data-act="tab" data-k="${k}">${l}${n?`<span class="count ${a?'alert':''}">${n}</span>`:''}</button>`).join('')}</nav>
     ${views[G.tab]()}</main>`+renderModal();
   G.fx=null; G.toast=null;
+  defineAcronyms();
   direct();
   hudDeltas();
   if(typeof queueSave==='function') queueSave();
