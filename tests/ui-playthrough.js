@@ -6,6 +6,7 @@
 const path = require('path');
 const { chromium, devices } = require('playwright');
 const file = 'file://' + path.resolve(process.argv[2] || path.join(__dirname, '..', 'index.html'));
+const ENGAGE = process.env.ENGAGE ? [] : null;
 const fails = []; const fail = m => { if (fails.length < 30) fails.push(m); };
 
 let seedR = 7; const rnd = () => (seedR = (seedR * 16807) % 2147483647) / 2147483647;
@@ -50,6 +51,13 @@ async function playThrough(p, tag, { seed, mode = 'class', motion = 'cine', chec
       continue;
     }
     const m = s.modal;
+    // Engagement log: was this screen a real decision, and how much did it ask the student to read?
+    if (ENGAGE) {
+      const choice = ['report', 'invest', 'call', 'neg'].includes(m) || (!m && s.tab === 'deals' && s.stage === 'pitch') || (!m && s.pending > 0 && s.tab === 'port');
+      const info = await p.evaluate(() => { const el = document.querySelector('.modal') || document.querySelector('.pitch:not(.pitch-ghost)') || document.querySelector('main');
+        return { words: el ? el.innerText.split(/\s+/).filter(Boolean).length : 0, next: document.querySelector('.pitch [data-act="nextPitch"]') ? 1 : 0 }; });
+      ENGAGE.push({ tag, q: s.q, screen: m || (s.tab + '/' + s.stage), choice: choice && !info.next, words: info.words });
+    }
     if (m === 'lesson') await clickFirst(p, '[data-act="lessonOk"]');
     else if (m === 'turn') await clickFirst(p, '[data-act="turnGo"]');
     else if (m === 'events') await clickFirst(p, '[data-act="evNext"]');
@@ -116,6 +124,8 @@ async function playThrough(p, tag, { seed, mode = 'class', motion = 'cine', chec
     ['phone calm class', { ...devices['iPhone 13'] }, { seed: '9001', motion: 'calm' }],
     ['laptop full fund', { viewport: { width: 1366, height: 768 } }, { seed: '31337', mode: 'full' }],
   ];
+  // SEEDS=1,2,3 plays extra class sessions on those seeds, alternating phone and laptop.
+  if (process.env.SEEDS) process.env.SEEDS.split(',').forEach((sd, i) => runs.push([`extra ${i % 2 ? 'phone' : 'laptop'} seed ${sd}`, i % 2 ? { ...devices['iPhone 13'] } : { viewport: { width: 1280, height: 800 } }, { seed: sd.trim(), motion: i % 3 ? 'cine' : 'calm' }]));
   // QUICK=1 plays one full class session only (about 2 minutes) for small changes.
   if (process.env.QUICK) runs.splice(1);
   for (const [tag, ctxOpt, opt] of runs) {
@@ -143,6 +153,7 @@ async function playThrough(p, tag, { seed, mode = 'class', motion = 'cine', chec
   bad.forEach(x => fail('class code did not round-trip: ' + x));
   await b.close();
   console.log(`ui-playthrough: ${((Date.now() - t0) / 1000).toFixed(0)}s`);
+  if (ENGAGE) require('fs').writeFileSync(process.env.ENGAGE, JSON.stringify(ENGAGE));
   if (fails.length) { console.log('FAIL\n  ' + fails.join('\n  ')); process.exit(1); }
   console.log('PASS: full playthroughs on laptop and phone, save/resume, class and result codes');
 })();

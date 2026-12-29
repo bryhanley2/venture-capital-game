@@ -5,7 +5,7 @@
 // Usage: node tests/engine-sim.js [index.html] [games]
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const file = process.argv[2] || path.join(__dirname, '..', 'index.html');
-const GAMES = +process.argv[3] || 240;
+const GAMES = +process.argv[3] || 1000;
 const html = fs.readFileSync(file, 'utf8');
 const src = html.slice(html.indexOf('// ENGINE START'), html.indexOf('// ENGINE END'));
 if (!src) { console.error('FAIL: engine markers not found'); process.exit(1); }

@@ -1523,6 +1523,9 @@ function decide(pid,choice){
       addLog(`You pushed ${c.name}'s board to turn down ${fmt$(p.val)}.`,'warn'); }
   } else {
     if(choice==='accept'){ const amt=Math.min(G.cash,p.amount);
+      // Bridge money buys new shares: everyone already in is diluted, and the new money is
+      // priced at the old value plus the bridge cash. This keeps any stake below 100%.
+      const post=c.post+p.total; c.own*=c.post/post; c.post=post;
       deploy(c,amt); c.raised+=p.total; c.bridgeDecision='accepted';
       addLog(`Funded ${fmt$(amt)} of a ${fmt$(p.total)} bridge for ${c.name}.`,'warn');
       repChg(3,`you stood behind ${c.name} in a bridge.`); if(c.lead) relChg(c.lead,4,`you split the ${c.name} bridge with them.`);
