@@ -17,3 +17,10 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Run all tests
         run: bash tests/run.sh
+      - name: Keep screenshots of stuck screens
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stuck-screens
+          path: tests/output/
+          if-no-files-found: ignore

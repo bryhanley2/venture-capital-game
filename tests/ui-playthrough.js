@@ -10,10 +10,11 @@ const fails = []; const fail = m => { if (fails.length < 30) fails.push(m); };
 
 let seedR = 7; const rnd = () => (seedR = (seedR * 16807) % 2147483647) / 2147483647;
 
+let lastClickError = '';
 async function clickFirst(p, sel) {
   const el = p.locator(sel).first();
   if (await el.count() === 0) return false;
-  try { await el.click({ timeout: 4000 }); return true; } catch (e) { return false; }
+  try { await el.click({ timeout: 4000 }); return true; } catch (e) { lastClickError = sel + ': ' + e.message.split('\n').slice(0, 6).join(' | '); return false; }
 }
 
 async function playThrough(p, tag, { seed, mode = 'class', motion = 'cine', checkSave = false, joinClass = false }) {
@@ -28,7 +29,13 @@ async function playThrough(p, tag, { seed, mode = 'class', motion = 'cine', chec
     if (s.over && s.endScreen && !s.modal) break;
     const key = JSON.stringify(s) + steps % 1;
     same = key === lastKey ? same + 1 : 0; lastKey = key;
-    if (same > 25) { fail(`${tag}: stuck on ${key}`); break; }
+    if (same > 25) {
+      fail(`${tag}: stuck on ${key}. Last failed click: ${lastClickError}`);
+      const shot = path.join(__dirname, 'output', tag.replace(/\W+/g, '-') + '-stuck.png');
+      require('fs').mkdirSync(path.dirname(shot), { recursive: true });
+      await p.screenshot({ path: shot, fullPage: false }).catch(() => {});
+      break;
+    }
     if (steps % 40 === 0) {
       const w = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if (w > 1) fail(`${tag}: page scrolls sideways by ${w}px at q${s.q} (${s.tab}/${s.modal || s.stage})`);
